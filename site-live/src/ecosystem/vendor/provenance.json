@@ -1,0 +1,9 @@
+{
+  "format": "internal-copy-v1",
+  "sha256": {
+    "kernel/value.js": "00bb9551e54d268dc1c0a66f2c2313ddc5a488272e5e4f12f3bc35f002adafd5",
+    "kernel/version.js": "5ca8c872d85f98be0db3a1311c4ebc3169008f23630ce2975d7f80766fed9b42",
+    "kernel/index.js": "dfe8853075263c5495f685478372cf2c74711c2515dcc68d82f301dc19a4b094",
+    "ui/index.js": "f6e51c87202d842cfc99a25282fbb8bdd32dd10cc6f87cfa45f8b98a0876a269"
+  }
+}

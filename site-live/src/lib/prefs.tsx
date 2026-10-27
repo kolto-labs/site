@@ -192,6 +192,8 @@ function writeCrt(on: boolean) {
 }
 
 interface Prefs {
+  shortcuts: boolean;
+  toggleShortcuts: () => void;
   crt: boolean;
   toggleCrt: () => void;
   /** Enabled on a first visit; an explicit choice is remembered on this device. */
@@ -272,6 +274,7 @@ async function playRoutedBlip(kind: 'ok' | 'tick'): Promise<void> {
 }
 
 export function PrefsProvider({ children }: { children: ReactNode }) {
+  const [shortcuts, setShortcuts] = useState(true);
   const [crt, setCrt] = useState(false);
   const [sound, setSound] = useState(true);
   const soundRef = useRef(true);
@@ -307,6 +310,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setCrt(readCrt());
+    try { setShortcuts(localStorage.getItem('kolto:shortcuts') !== 'off'); } catch { /* this page only */ }
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => setReducedMotion(mq.matches);
     sync();
@@ -317,6 +321,13 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.toggle('crt', crt);
   }, [crt]);
+
+  useEffect(() => { document.documentElement.dataset.singleKeyShortcuts = shortcuts ? 'on' : 'off'; }, [shortcuts]);
+  const toggleShortcuts = useCallback(() => setShortcuts(value => {
+    const next = !value;
+    try { localStorage.setItem('kolto:shortcuts', next ? 'on' : 'off'); } catch { /* this page only */ }
+    return next;
+  }), []);
 
   const toggleCrt = useCallback(() => {
     setCrt((v) => {
@@ -364,6 +375,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
+      shortcuts,
+      toggleShortcuts,
       crt,
       toggleCrt,
       sound,
@@ -379,7 +392,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       setVisits: soundChoices.setVisits,
       forgetVisits: soundChoices.forgetVisits,
     }),
-    [crt, toggleCrt, sound, toggleSound, activateSound, blip, reducedMotion, music, tempo, visits],
+    [shortcuts, toggleShortcuts, crt, toggleCrt, sound, toggleSound, activateSound, blip, reducedMotion, music, tempo, visits],
   );
   return <PrefsContext.Provider value={value}>{children}</PrefsContext.Provider>;
 }

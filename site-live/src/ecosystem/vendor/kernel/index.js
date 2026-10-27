@@ -23,7 +23,10 @@ export function normalizeProfile(input) {
     kinds.set(kind.id, kind);
   }
   for (const kind of kinds.values()) {
-    for (const parent of [...(kind.containedBy ?? []), ...(kind.parent ? [kind.parent] : [])]) if (!kinds.has(parent)) throw new TypeError(`Unknown parent kind ${parent}`);
+    for (const parent of [...(kind.containedBy ?? []), ...(kind.parent ? [kind.parent] : [])]) {
+      if (!kinds.has(parent)) throw new TypeError(`Unknown parent kind ${parent}`);
+      if ((kind.normalize?.case ?? 'keep') !== (kinds.get(parent).normalize?.case ?? 'keep')) throw new TypeError('Contained resource kinds must use the same effective case normalization');
+    }
     const visit = (id, path) => {
       if (path.has(id)) throw new TypeError('Resource kind containment cycle');
       const k = kinds.get(id);
@@ -108,47 +111,61 @@ function verdictFor(a, b, profile, strategies) {
   return { type: 'conflict', severity: 'block' };
 }
 
-/** Indexed prefix candidates plus interval sweeps. Output size itself may be quadratic for fully overlapping claims. */
-export function detectConflicts(claims, inputProfile, { strategies = [] } = {}) {
+/** Indexed prefix candidates plus interval sweeps, with blocking refusal on incomplete analysis. */
+export function detectConflicts(claims, inputProfile, { strategies = [], maxComparisons = 250000, maxFindings = 2000 } = {}) {
   if (!Array.isArray(strategies) || !strategies.every(id => typeof id === 'string' && id)) throw new TypeError('Strategies must be explicit registered IDs');
+  if (![maxComparisons, maxFindings].every(limit => Number.isSafeInteger(limit) && limit > 0)) throw new TypeError('Resource analysis budgets must be positive safe integers');
   const profile = normalizeProfile(inputProfile), kinds = new Map(profile.resourceKinds.map(kind => [kind.id, kind]));
   const findings = [], normalized = [], root = { children: new Map(), entries: [] };
-  for (const raw of claims) {
-    try {
-      if (typeof raw.pkg !== 'string' || !raw.pkg || !MODES.has(raw.mode) || !SOURCES.has(raw.source)) throw new TypeError('Invalid claim identity, mode or provenance');
-      if (raw.source.startsWith('inferred-') && (!(raw.confidence >= 0 && raw.confidence <= 1) || !raw.evidence)) throw new TypeError('Inferred claims need confidence and evidence');
-      const claim = snapshot({ ...raw, address: canonicalAddress(raw.address, profile) });
-      normalized.push(claim);
-    } catch (error) {
-      findings.push(finding('invalid-claim', [typeof raw?.pkg === 'string' ? raw.pkg : 'unknown'], `${raw?.pkg ?? 'A selected mod'} has an unsupported resource claim; select a reviewed version.`, { reason: String(error.message) }, [{ type: 'choose', detail: { package: raw?.pkg ?? 'unknown' }, explain: 'Select a version with reviewed resource metadata.' }]));
+  let comparisons = 0, inspectedClaims = 0;
+  const stop = Symbol('resource-analysis-exhausted');
+  const append = item => { if (findings.length >= maxFindings) throw stop; findings.push(item); };
+  try {
+    for (const raw of claims) {
+      inspectedClaims++;
+      try {
+        if (typeof raw.pkg !== 'string' || !raw.pkg || !MODES.has(raw.mode) || !SOURCES.has(raw.source)) throw new TypeError('Invalid claim identity, mode or provenance');
+        if (raw.source.startsWith('inferred-') && (!(raw.confidence >= 0 && raw.confidence <= 1) || !raw.evidence)) throw new TypeError('Inferred claims need confidence and evidence');
+        const claim = snapshot({ ...raw, address: canonicalAddress(raw.address, profile) });
+        normalized.push(claim);
+      } catch (error) {
+        append(finding('invalid-claim', [typeof raw?.pkg === 'string' ? raw.pkg : 'unknown'], `${raw?.pkg ?? 'A selected mod'} has an unsupported resource claim; select a reviewed version.`, { reason: String(error.message) }, [{ type: 'choose', detail: { package: raw?.pkg ?? 'unknown' }, explain: 'Select a version with reviewed resource metadata.' }]));
+      }
     }
-  }
-  const compare = (a, b) => {
-    if (a.pkg === b.pkg || !overlaps(a, b, kinds)) return;
-    const verdict = verdictFor(a, b, profile, strategies);
-    if (verdict.type === 'commute' || verdict.type === 'equal-ok') return;
-    const packages = [a.pkg, b.pkg], blocked = verdict.type === 'conflict';
-    findings.push(snapshot({ id: `resource:${a.pkg}:${b.pkg}:${a.address.canonical}:${b.address.canonical}`, code: blocked ? 'resource-conflict' : `resource-${verdict.type}`, severity: blocked ? 'block' : 'info', packages, resource: a.address.canonical, a, b, verdict, explain: blocked ? `${a.pkg} and ${b.pkg} both change ${a.address.key}; choose one or a reviewed compatible version.` : `${a.pkg} and ${b.pkg} require ${verdict.type === 'merge' ? 'a verified merge' : 'the specified load order'} for ${a.address.key}.`, fixes: blocked ? chooseFix(packages) : [{ type: verdict.type, detail: verdict, explain: `Apply the supported ${verdict.type} operation.` }] }));
-  };
-  for (const claim of normalized) {
-    let node = root;
-    for (const token of tokens(claim.address)) {
-      for (const previous of node.entries) compare(previous, claim);
-      if (!node.children.has(token)) node.children.set(token, { children: new Map(), entries: [] });
-      node = node.children.get(token);
+    const compare = (a, b) => {
+      if (comparisons >= maxComparisons) throw stop;
+      comparisons++;
+      if (a.pkg === b.pkg || !overlaps(a, b, kinds)) return;
+      const verdict = verdictFor(a, b, profile, strategies);
+      if (verdict.type === 'commute' || verdict.type === 'equal-ok') return;
+      const packages = [a.pkg, b.pkg], blocked = verdict.type === 'conflict';
+      append(snapshot({ id: `resource:${a.pkg}:${b.pkg}:${a.address.canonical}:${b.address.canonical}`, code: blocked ? 'resource-conflict' : `resource-${verdict.type}`, severity: blocked ? 'block' : 'info', packages, resource: a.address.canonical, a, b, verdict, explain: blocked ? `${a.pkg} and ${b.pkg} both change ${a.address.key}; choose one or a reviewed compatible version.` : `${a.pkg} and ${b.pkg} require ${verdict.type === 'merge' ? 'a verified merge' : 'the specified load order'} for ${a.address.key}.`, fixes: blocked ? chooseFix(packages) : [{ type: verdict.type, detail: verdict, explain: `Apply the supported ${verdict.type} operation.` }] }));
+    };
+    for (const claim of normalized) {
+      let node = root;
+      for (const token of tokens(claim.address)) {
+        for (const previous of node.entries) compare(previous, claim);
+        if (!node.children.has(token)) node.children.set(token, { children: new Map(), entries: [] });
+        node = node.children.get(token);
+      }
+      // Same-node comparisons are deferred to a sweep, avoiding quadratic disjoint intervals.
+      const descendants = [...node.children.values()];
+      while (descendants.length) { const child = descendants.pop(); for (const previous of child.entries) compare(previous, claim); for (const descendant of child.children.values()) descendants.push(descendant); }
+      node.entries.push(claim);
     }
-    // Same-node comparisons are deferred to a sweep, avoiding quadratic disjoint intervals.
-    const descendants = [...node.children.values()];
-    while (descendants.length) { const child = descendants.pop(); for (const previous of child.entries) compare(previous, claim); descendants.push(...child.children.values()); }
-    node.entries.push(claim);
-  }
-  const pending = [root];
-  while (pending.length) {
-    const node = pending.pop(), plain = node.entries.filter(c => !c.address.range), intervals = node.entries.filter(c => c.address.range).sort((a, b) => a.address.range.start - b.address.range.start || a.pkg.localeCompare(b.pkg));
-    for (let i = 0; i < plain.length; i++) { for (let j = 0; j < i; j++) compare(plain[j], plain[i]); for (const interval of intervals) compare(plain[i], interval); }
-    let active = [];
-    for (const interval of intervals) { active = active.filter(previous => previous.address.range.end > interval.address.range.start); for (const previous of active) compare(previous, interval); active.push(interval); }
-    pending.push(...node.children.values());
+    const pending = [root];
+    while (pending.length) {
+      const node = pending.pop(), plain = node.entries.filter(c => !c.address.range), intervals = node.entries.filter(c => c.address.range).sort((a, b) => a.address.range.start - b.address.range.start || a.pkg.localeCompare(b.pkg));
+      for (let i = 0; i < plain.length; i++) { for (let j = 0; j < i; j++) compare(plain[j], plain[i]); for (const interval of intervals) compare(plain[i], interval); }
+      let active = [];
+      for (const interval of intervals) { active = active.filter(previous => previous.address.range.end > interval.address.range.start); for (const previous of active) compare(previous, interval); active.push(interval); }
+      for (const child of node.children.values()) pending.push(child);
+    }
+  } catch (error) {
+    if (error !== stop) throw error;
+    findings.push(finding('resource-analysis-exhausted', [], 'Resource checks could not finish for this setup; review a smaller selection or ask the host to raise the resource analysis limit before applying.',
+      { inspectedClaims, totalClaims: claims.length, comparisons, reportedFindings: findings.length, maxComparisons, maxFindings, complete: false },
+      [{ type: 'choose', detail: { maxComparisons, maxFindings }, explain: 'Review a smaller selection or raise the host resource analysis limit and review again.' }]));
   }
   return snapshot(findings.sort((a, b) => a.id.localeCompare(b.id)));
 }

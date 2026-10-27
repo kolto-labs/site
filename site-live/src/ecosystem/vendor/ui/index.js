@@ -1,5 +1,13 @@
 import { snapshot } from '../kernel/index.js';
 
+function describeHostOperation(operation, order, packages) {
+  const label = id => packages.find(pkg => pkg.id === id)?.meta?.name || id;
+  if (operation.type === 'merge') return `Combine the selected extensions' changes to ${operation.resource}.`;
+  if (operation.type === 'injection') return `Apply the game features requested by ${[...new Set(operation.grants.map(grant => label(grant.owner)))].join(', ')}.`;
+  if (operation.type === 'load-order') return `Load the extensions in this order: ${order.map(label).join(', ')}.`;
+  return 'Apply the additional game changes required by the selected extensions.';
+}
+
 /** Map the trusted in-process host into the website's provisional presentation API. */
 export function createWorkspaceProvider({ host, source, now = () => new Date().toISOString() }) {
   if (!host || typeof host.plan !== 'function' || typeof host.apply !== 'function' || !source) throw new TypeError('Host and catalog source are required');
@@ -36,10 +44,11 @@ export function createWorkspaceProvider({ host, source, now = () => new Date().t
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     async plan(request, { signal } = {}) {
       abort(signal);
-      if (!(host.getState().supportedActions || host.supportedActions || []).includes(request.action)) throw new Error('This host does not support that action.');
+      const state = host.getState();
+      if (!(state.supportedActions || host.supportedActions || []).includes(request.action)) throw new Error('This host does not support that action.');
       if (!Array.isArray(request.packages) || !Array.isArray(request.optional)) throw new TypeError('Invalid review request');
       const lifecycle = ['remove', 'enable', 'disable'].includes(request.action);
-      if (lifecycle && (request.optional.length || request.packages.some(pkg => pkg.version !== undefined && !host.getState().installed.some(record => record.id === pkg.id && record.version === pkg.version)))) throw new TypeError('Lifecycle reviews select installed IDs and exact installed versions, without optional packages');
+      if (lifecycle && (request.optional.length || request.packages.some(pkg => pkg.version !== undefined && !state.installed.some(record => record.id === pkg.id && record.version === pkg.version)))) throw new TypeError('Lifecycle reviews select installed IDs and exact installed versions, without optional packages');
       const plan = host.plan(lifecycle
         ? { action: request.action, packages: request.packages.map(pkg => pkg.id) }
         : { action: request.action, requested: request.packages.map(pkg => ({ id: pkg.id, range: pkg.version || '*' })), optional: request.optional });
@@ -55,15 +64,13 @@ export function createWorkspaceProvider({ host, source, now = () => new Date().t
         conflicts: plan.findings.filter(f => f.severity === 'block').map(f => ({ packages: f.packages, reason: f.explain })),
         permissions: [...new Set(plan.packages.flatMap(pkg => pkg.permissions || []))],
         externalServices: [...new Set(plan.packages.flatMap(pkg => pkg.externalServices || []))],
-        checks: stateView().checks, blockers: plan.findings.filter(f => f.severity === 'block').map(f => f.explain),
+        checks: stateView().checks, blockers: [...plan.findings.filter(f => f.severity === 'block').map(f => f.explain),
+          ...(state.recoveryRequired ? ['A previous installation needs recovery. Follow the recovery instructions in Play before applying more changes.'] : [])],
         warnings: [...plan.findings.filter(f => f.severity !== 'block').map(f => f.explain),
           ...(plan.effects || []).filter(effect => ['dependency-unavailable', 'optional-dependency-unavailable'].includes(effect.action)).map(effect => effect.reason),
-          ...plan.operations.filter(op => !packageActions.includes(op.type)).map(op => op.type === 'merge'
-            ? `Merge ${op.resource} using ${op.strategy}.`
-            : op.type === 'injection' ? `Request runtime ownership for ${op.grants.length} injection operations. Activation occurs only at commit.`
-              : op.type === 'load-order' ? `Apply load order: ${plan.order.join(', ')}.` : `Apply host operation: ${op.type}.`)],
+          ...plan.operations.filter(op => !packageActions.includes(op.type)).map(op => describeHostOperation(op, plan.order, plan.packages))],
         restoreScope: 'Failures restore only resources whose bytes and ownership can be verified. Later manual changes are not overwritten.',
-        restart: 'Runtime restart requirements are not reported by this installation host.', canApply: !plan.blocked });
+        restart: 'Runtime restart requirements are not reported by this installation host.', canApply: !plan.blocked && !state.recoveryRequired });
       const review = Object.freeze({ ...fields, hostPlan: plan });
       reviews.set(review, plan);
       return review;
@@ -77,7 +84,7 @@ export function createWorkspaceProvider({ host, source, now = () => new Date().t
       const result = await host.apply(plan, { signal });
       const status = result.ok ? 'succeeded' : result.status === 'recovery-required' ? 'recovery-required' : result.error?.code === 'cancelled' ? 'cancelled' : 'failed';
       const receipt = snapshot({ id: `${plan.id}:${receipts.length + 1}`, createdAt: now(), status,
-        summary: result.ok ? result.status === 'unchanged' ? 'The selected setup is unchanged.' : 'Reviewed changes committed and verified.' : result.error?.message || 'Installation did not complete.',
+        summary: result.ok ? result.status === 'unchanged' ? 'The selected setup is unchanged.' : 'The reviewed changes were applied.' : result.error?.message || 'Installation did not complete.',
         changes: review.changes, effects: review.effects, operations: review.operations, recovery: result.recovery?.unresolved || [], restorable: false });
       receipts.unshift(receipt);
       notify();

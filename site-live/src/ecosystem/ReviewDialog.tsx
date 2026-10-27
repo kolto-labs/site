@@ -11,7 +11,7 @@ export function Changes({ changes }: { changes: InstallationReview['changes'] })
   return <div className="eco-changes">{actions.filter(action => changes.some(c => c.action === action)).map(action => <section key={action}><h4>{action === 'unchanged' ? 'Keep unchanged' : action.charAt(0).toUpperCase() + action.slice(1)}</h4><ul>{changes.filter(c => c.action === action).map((change, index) => <li key={`${change.id}-${index}`}><strong>{change.name}</strong><span>{change.from ?? 'Not installed'} → {change.to ?? (action === 'remove' ? 'Removed' : change.from ?? 'Unchanged')}</span><span>{change.reason}</span></li>)}</ul></section>)}</div>;
 }
 export function ReviewDialog({ intent, onClose }: { intent: ReviewIntent; onClose: () => void }) {
-  const { provider, source, workspace, refreshWorkspace } = useEcosystem();
+  const { provider, source, workspace, workspaceStatus, refreshWorkspace } = useEcosystem();
   const { key: locationKey } = useLocation();
   const openedAt = useRef(locationKey);
   const currentLocation = useRef(locationKey);
@@ -35,7 +35,7 @@ export function ReviewDialog({ intent, onClose }: { intent: ReviewIntent; onClos
   const currentProvider = useRef(provider);
   currentHost.current = host;
   currentProvider.current = provider;
-  const stale = source.status !== 'available' || source.catalog?.stale;
+  const stale = workspaceStatus !== 'available' || source.status !== 'available' || source.catalog?.stale;
   const changed = Boolean(review && (review.workspaceRevision !== workspace?.revision || review.catalogRevision !== source.catalog?.revision));
   useEffect(() => {
     returnFocus.current = document.activeElement as HTMLElement;
@@ -97,7 +97,6 @@ export function ReviewDialog({ intent, onClose }: { intent: ReviewIntent; onClos
       setReceipt(validateReceipt(result)); setPhase('receipt'); refreshWorkspace();
     } catch {
       if (!isCurrent()) return;
-      // A rejection is never reported as a successful cancellation or proof that no files changed.
       setPhase('error'); setMessage('The workspace did not return a completion receipt. Check installation history and recovery instructions before retrying.'); refreshWorkspace();
     } finally {
       if (isCurrent()) applying.current = false;
@@ -110,7 +109,7 @@ export function ReviewDialog({ intent, onClose }: { intent: ReviewIntent; onClos
       {phase === 'review' && review && <>
         <dl className="eco-meta"><div><dt>Profile</dt><dd>{review.profile || 'Unknown'}</dd></div><div><dt>Target</dt><dd>{review.target || 'Not checked'}</dd></div></dl>
         {changed && <p className="eco-warning" role="alert">The catalog or workspace changed. Refresh this review before continuing.</p>}
-        {stale && <p className="eco-warning">A current catalog is required before applying changes.</p>}
+        {stale && <p className="eco-warning">A readable workspace and current catalog are required before applying changes.{workspaceStatus === 'error' && <button type="button" className="btn" onClick={refreshWorkspace}>Retry workspace</button>}</p>}
         <h3>Changes</h3><Changes changes={review.changes} />
         {!review.changes.length && <p>No package changes were proposed.</p>}
         <h3>Dependencies</h3><ul>{review.dependencies.length ? review.dependencies.map((d, index) => <li key={`${d.id}-${index}`}><strong>{d.id} {d.version}</strong> ({d.optional ? 'optional' : 'required'}) — {d.reason}</li>) : <li>No dependencies were listed in this plan.</li>}</ul>
@@ -126,7 +125,7 @@ export function ReviewDialog({ intent, onClose }: { intent: ReviewIntent; onClos
         {!review.canApply && <p className="eco-warning">The workspace cannot apply this plan. Review the checks above.</p>}
         <div className="btn-row"><button type="button" className="btn btn--primary" onClick={() => void apply()} disabled={!approved || !review.canApply || changed || stale || !!review.blockers.length || !!review.conflicts.length || !review.restoreScope || !review.restart}>{intent.restoreReceiptId ? 'Restore reviewed setup' : 'Apply selected changes'}</button><button type="button" className="btn" onClick={() => setAttempt(a => a + 1)}>Refresh review</button></div>
       </>}
-      {phase === 'receipt' && receipt && <><p className={receipt.status === 'succeeded' ? 'eco-success' : 'eco-warning'}>{receipt.status.replaceAll('-', ' ')}: {receipt.summary}</p><p>Receipt {receipt.id} · {new Date(receipt.createdAt).toLocaleString()}</p><Changes changes={receipt.changes} />{receipt.recovery?.length ? <section><h3>Recovery</h3><ol>{receipt.recovery.map((step, i) => <li key={i}>{step}</li>)}</ol></section> : null}<p>Installation history is available in Play.</p></>}
+      {phase === 'receipt' && receipt && <><p className={receipt.status === 'succeeded' ? 'eco-success' : 'eco-warning'}>{receipt.status.replaceAll('-', ' ')}: {receipt.summary}</p><p>Receipt {receipt.id} · {new Date(receipt.createdAt).toLocaleString()}</p><Changes changes={receipt.changes} />{receipt.status === 'recovery-required' || receipt.recovery?.length ? <section><h3>Recovery</h3>{receipt.status === 'recovery-required' && <p>Keep this receipt and have the connected workspace recover this installation before making more changes.</p>}<ol>{receipt.recovery?.map((step, i) => <li key={i}>{step}</li>)}</ol></section> : null}<p>Installation history is available in Play.</p></>}
       <div className="btn-row">{phase === 'applying' ? <button type="button" className="btn" disabled={cancelRequested} onClick={() => { active.current?.abort(); setCancelRequested(true); }}>Request cancellation</button> : <button type="button" className="btn" onClick={onClose}>{phase === 'receipt' ? 'Close receipt' : 'Cancel'}</button>}{phase === 'error' && <button type="button" className="btn" onClick={() => setAttempt(a => a + 1)}>Review again</button>}</div>
     </div>
   </dialog>;

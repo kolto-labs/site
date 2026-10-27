@@ -60,9 +60,29 @@ export function createCatalogProvider(catalogUrl: string, host?: EcosystemHost):
   const url = safeWebUrl(catalogUrl);
   if (!url) throw new Error('Catalog URL must be an HTTP or HTTPS URL without credentials.');
   const read = async (url: string, signal: AbortSignal) => {
-    const response = await fetch(url, { signal, credentials: 'omit', headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error('Catalog request failed.');
-    try { return await response.json(); } catch { throw new InvalidCatalogError('The catalog response could not be read.'); }
+    const controller = new AbortController();
+    const cancel = () => controller.abort(signal.reason);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let aborted: (() => void) | undefined;
+    const cancelled = new Promise<never>((_, reject) => {
+      aborted = () => reject(controller.signal.reason);
+      controller.signal.addEventListener('abort', aborted, { once: true });
+      signal.addEventListener('abort', cancel, { once: true });
+      if (signal.aborted) cancel();
+      timer = setTimeout(() => controller.abort(new Error('The catalog request timed out. Try again.')), 15000);
+    });
+    try {
+      return await Promise.race([cancelled, (async () => {
+        const response = await fetch(url, { signal: controller.signal, credentials: 'omit', headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error('Catalog request failed.');
+        try { return await response.json(); }
+        catch { if (controller.signal.aborted) throw controller.signal.reason; throw new InvalidCatalogError('The catalog response could not be read.'); }
+      })()]);
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      if (aborted) controller.signal.removeEventListener('abort', aborted);
+    }
   };
   return {
     loadCatalog: async ({ signal }) => read(url, signal),
@@ -159,15 +179,21 @@ export function launchUrl(raw?: string): string | undefined {
 }
 
 export type SourceState = { status: 'loading' | 'unavailable' | 'invalid' | 'available'; catalog?: CatalogSnapshot; message?: string };
-interface EcosystemContextValue { provider?: EcosystemProvider; source: SourceState; workspace?: WorkspaceState; retry: () => void; refreshWorkspace: () => void }
+export type WorkspaceStatus = 'disconnected' | 'loading' | 'available' | 'error';
+interface EcosystemContextValue { provider?: EcosystemProvider; source: SourceState; workspace?: WorkspaceState; workspaceStatus: WorkspaceStatus; retry: () => void; refreshWorkspace: () => void }
 const EcosystemContext = createContext<EcosystemContextValue | null>(null);
 export function EcosystemBoundary({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<EcosystemProvider>();
   const [source, setSource] = useState<SourceState>({ status: 'loading' });
-  const [workspace, setWorkspace] = useState<WorkspaceState>();
+  const [workspaceRead, setWorkspaceRead] = useState<{ provider?: EcosystemProvider; status: WorkspaceStatus; snapshot?: WorkspaceState }>({ status: 'loading' });
+  const workspace = workspaceRead.provider === provider ? workspaceRead.snapshot : undefined;
+  const workspaceStatus = workspaceRead.provider === provider ? workspaceRead.status : provider?.host ? 'loading' : 'disconnected';
   const [attempt, setAttempt] = useState(0);
   const refreshWorkspace = useCallback(() => {
-    try { setWorkspace(provider?.host ? validateWorkspace(provider.host.getState()) : undefined); } catch { setWorkspace(undefined); }
+    if (!provider?.host) { setWorkspaceRead({ provider, status: 'disconnected' }); return; }
+    setWorkspaceRead(previous => ({ provider, status: 'loading', snapshot: previous.provider === provider ? previous.snapshot : undefined }));
+    try { setWorkspaceRead({ provider, status: 'available', snapshot: validateWorkspace(provider.host.getState()) }); }
+    catch { setWorkspaceRead(previous => ({ provider, status: 'error', snapshot: previous.provider === provider ? previous.snapshot : undefined })); }
   }, [provider]);
   useEffect(() => {
     const sync = () => setProvider(window.koltoEcosystem ?? defaultProvider());
@@ -192,6 +218,6 @@ export function EcosystemBoundary({ children }: { children: ReactNode }) {
   }, [provider, attempt]);
   useEffect(() => { refreshWorkspace(); return provider?.host?.subscribe?.(refreshWorkspace); }, [provider, refreshWorkspace]);
   const retry = useCallback(() => { setProvider(window.koltoEcosystem ?? defaultProvider()); setAttempt(a => a + 1); }, []);
-  return <EcosystemContext.Provider value={{ provider, source, workspace, retry, refreshWorkspace }}>{children}</EcosystemContext.Provider>;
+  return <EcosystemContext.Provider value={{ provider, source, workspace, workspaceStatus, retry, refreshWorkspace }}>{children}</EcosystemContext.Provider>;
 }
 export function useEcosystem() { const value = useContext(EcosystemContext); if (!value) throw new Error('Missing ecosystem boundary'); return value; }

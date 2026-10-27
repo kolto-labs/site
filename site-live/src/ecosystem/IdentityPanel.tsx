@@ -8,6 +8,18 @@ interface PanelState {
   redirect?: { url: string; provider: string; providerId: string };
 }
 
+function IdentityStatus({ view, busy }: { view: IdentityView; busy?: Busy }) {
+  if (busy === 'signOut') return <p>Signing out…</p>;
+  if (view.state === 'account') return <>
+    <p>Signed in{view.displayName ? <> as <strong>{view.displayName}</strong></> : ''}.</p>
+    {view.expiresAt && <p>Session expires <time dateTime={new Date(view.expiresAt).toISOString()}>{new Date(view.expiresAt).toLocaleString()}</time>.</p>}
+  </>;
+  if (view.state === 'expired') return <p>Your session has expired. Sign in again to use account features. Your workspace selection is still here.</p>;
+  if (view.state === 'error') return <p>Your account could not be checked. You can keep reviewing your game setup below.</p>;
+  if (view.state === 'unconfigured') return <p>You are browsing as a local guest. Browse extensions and review your game setup below.</p>;
+  return <p>You are browsing as a guest. Your game setup is available below.</p>;
+}
+
 export function IdentityPanel() {
   const connection = useSyncExternalStore(subscribeIdentity, getIdentityConnection, serverIdentityConnection);
   const [state, setState] = useState<PanelState>({ view: emptyIdentity('unconfigured') });
@@ -130,13 +142,7 @@ export function IdentityPanel() {
   return <section className="eco eco-panel" aria-labelledby="account-title" aria-busy={!!displayed.busy}>
     <h2 id="account-title">Your account</h2>
     <div role="status" aria-live="polite">
-      {displayed.busy === 'signOut' ? <p>Signing out…</p> : view.state === 'account' ? <>
-        <p>Signed in{view.displayName ? <> as <strong>{view.displayName}</strong></> : ''}.</p>
-        {view.expiresAt && <p>Session expires <time dateTime={new Date(view.expiresAt).toISOString()}>{new Date(view.expiresAt).toLocaleString()}</time>.</p>}
-      </> : view.state === 'expired' ? <p>Your session has expired. Sign in again to use account features. Your workspace selection is still here.</p>
-        : view.state === 'error' ? <p>Your account could not be checked. You can keep reviewing your game setup below.</p>
-          : view.state === 'unconfigured' ? <p>You are browsing as a local guest. Browse extensions and review your game setup below.</p>
-            : <p>You are browsing as a guest. Your game setup is available below.</p>}
+      <IdentityStatus view={view} busy={displayed.busy} />
       {displayed.busy === 'read' && <p>Checking your account…</p>}
       {displayed.busy === 'signIn' && <p>Preparing sign-in…</p>}
       {displayed.message && <p>{displayed.message}</p>}

@@ -12,6 +12,13 @@ const GROUPS = [
   { key: 'state', label: 'Release state', values: (p: PackageSummary) => [p.releaseState] },
   { key: 'compatibility', label: 'Compatibility', values: (p: PackageSummary) => [p.compatibility] },
 ] as const;
+function filterKey(params: URLSearchParams) {
+  const filters = new URLSearchParams();
+  const query = params.get('q')?.trim();
+  if (query) filters.set('q', query);
+  for (const group of GROUPS) for (const value of [...new Set(params.getAll(group.key))].sort()) filters.append(group.key, value);
+  return filters.toString();
+}
 const selectedIn = (params: URLSearchParams, key: string) => params.getAll(key);
 const matchesQuery = (p: PackageSummary, query: string) => `${p.name} ${p.id} ${p.description} ${p.tags.join(' ')}`.toLocaleLowerCase().includes(query.toLocaleLowerCase());
 function matchesFilters(p: PackageSummary, params: URLSearchParams, except?: string) {
@@ -19,13 +26,28 @@ function matchesFilters(p: PackageSummary, params: URLSearchParams, except?: str
 }
 function score(p: PackageSummary, query: string) { const q = query.toLocaleLowerCase(); return p.id.toLocaleLowerCase() === q || p.name.toLocaleLowerCase() === q ? 4 : p.name.toLocaleLowerCase().startsWith(q) ? 3 : p.tags.some(t => t.toLocaleLowerCase().includes(q)) ? 2 : 1; }
 function FilterFields({ params, packages, update }: { params: URLSearchParams; packages: PackageSummary[]; update: (key: string, value: string, checked: boolean) => void }) {
-  const query = params.get('q')?.trim() ?? '';
-  return <>{GROUPS.map(group => {
-    const values = [...new Set([...packages.flatMap(group.values), ...selectedIn(params, group.key)])].sort();
+  const filtersKey = filterKey(params);
+  const facets = useMemo(() => {
+    const filters = new URLSearchParams(filtersKey);
+    const query = filters.get('q')?.trim().toLocaleLowerCase() ?? '';
+    const groups = GROUPS.map(group => ({ ...group, selected: selectedIn(filters, group.key), counts: new Map<string, number>() }));
+    for (const pkg of packages) {
+      const values = groups.map(group => [...new Set(group.values(pkg))]);
+      const matches = groups.map((group, index) => !group.selected.length || group.selected.some(value => values[index].includes(value)));
+      const queryMatches = `${pkg.name} ${pkg.id} ${pkg.description} ${pkg.tags.join(' ')}`.toLocaleLowerCase().includes(query);
+      groups.forEach((group, index) => {
+        const eligible = queryMatches && matches.every((match, other) => other === index || match);
+        for (const value of values[index]) group.counts.set(value, (group.counts.get(value) ?? 0) + Number(eligible));
+      });
+    }
+    return groups.map(group => ({ ...group, values: [...new Set([...group.counts.keys(), ...group.selected])].sort() }));
+  }, [packages, filtersKey]);
+  return <>{facets.map(group => {
+    const { values } = group;
     if (!values.length) return null;
     return <fieldset key={group.key}><legend>{group.label}</legend>{values.map(value => {
-      const count = packages.filter(p => matchesQuery(p, query) && matchesFilters(p, params, group.key) && group.values(p).includes(value)).length;
-      return <label className="eco-check" key={value}><input type="checkbox" checked={params.getAll(group.key).includes(value)} onChange={e => update(group.key, value, e.target.checked)} /><span>{value} <span className="eco-muted">({count})</span></span></label>;
+      const count = group.counts.get(value) ?? 0;
+      return <label className="eco-check" key={value}><input type="checkbox" checked={group.selected.includes(value)} onChange={e => update(group.key, value, e.target.checked)} /><span>{value} <span className="eco-muted">({count})</span></span></label>;
     })}</fieldset>;
   })}<p className="eco-muted">Choices within a group are combined. Each group narrows the results.</p></>;
 }
@@ -38,7 +60,7 @@ function SourceStatus() {
   </div><button className="btn" type="button" onClick={retry} disabled={source.status === 'loading'}>Retry catalog</button></section>;
 }
 function Detail({ id, back, onReview }: { id: string; back: string; onReview: (intent: ReviewIntent) => void }) {
-  const { provider, source, workspace } = useEcosystem();
+  const { provider, source, workspace, workspaceStatus } = useEcosystem();
   const [detail, setDetail] = useState<PackageDetail>();
   const [status, setStatus] = useState<'loading' | 'available' | 'error'>('loading');
   const [optional, setOptional] = useState<string[]>([]);
@@ -52,9 +74,9 @@ function Detail({ id, back, onReview }: { id: string; back: string; onReview: (i
       if (!controller.signal.aborted) { try { setDetail(validateDetail(value, id)); setStatus('available'); } catch { setStatus('error'); } }
     }, () => { if (!controller.signal.aborted) setStatus('error'); });
     return () => controller.abort();
-  }, [id, provider, attempt]);
+  }, [id, provider, attempt, source.catalog?.revision]);
   const installed = workspace?.installed.find(p => p.id === id);
-  const mayReview = Boolean(provider?.host && workspace?.supportedActions?.some(action => ['preview', 'install', 'update'].includes(action)) && source.status === 'available' && !source.catalog?.stale && detail);
+  const mayReview = Boolean(workspaceStatus === 'available' && provider?.host && workspace?.supportedActions?.some(action => ['preview', 'install', 'update'].includes(action)) && source.status === 'available' && !source.catalog?.stale && detail);
   return <section className="eco-detail"><Link className="eco-back" to={back}>← Back to results</Link><h2 ref={title} tabIndex={-1}>{detail?.name ?? id}</h2>
     {status === 'loading' && <p role="status">Loading package details…</p>}
     {status === 'error' && <div role="status"><p>Details for this package could not be loaded.</p><button className="btn" type="button" onClick={() => setAttempt(a => a + 1)}>Retry details</button></div>}
@@ -81,9 +103,9 @@ function Detail({ id, back, onReview }: { id: string; back: string; onReview: (i
 }
 
 export default function Extensions() {
-  const { source, provider, workspace } = useEcosystem();
+  const { source, provider, workspace, workspaceStatus, refreshWorkspace } = useEcosystem();
   const [params, setParams] = useSearchParams();
-  const serialized = params.toString();
+  const filtersKey = filterKey(params);
   const query = params.get('q')?.trim() ?? '';
   const [draft, setDraft] = useState(query);
   const [filterDraft, setFilterDraft] = useState(new URLSearchParams(params));
@@ -104,11 +126,16 @@ export default function Extensions() {
     }
     lastDetail.current = id;
   }, [id]);
-  const results = useMemo(() => packages.filter(p => matchesQuery(p, query) && matchesFilters(p, new URLSearchParams(serialized))).sort((a, b) => {
+  const filtered = useMemo(() => {
+    const filters = new URLSearchParams(filtersKey);
+    const search = filters.get('q') ?? '';
+    return packages.filter(p => matchesQuery(p, search) && matchesFilters(p, filters));
+  }, [packages, filtersKey]);
+  const results = useMemo(() => [...filtered].sort((a, b) => {
     if (sort === 'relevance' && query) { const difference = score(b, query) - score(a, query); if (difference) return difference; }
     if (sort === 'updated') { const difference = (Date.parse(b.updatedAt ?? '') || 0) - (Date.parse(a.updatedAt ?? '') || 0); if (difference) return difference; }
     return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-  }), [packages, query, serialized, sort]);
+  }), [filtered, query, sort]);
   const pageCount = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const requestedPage = Number(params.get('page') ?? '1');
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, pageCount) : 1;
@@ -119,10 +146,12 @@ export default function Extensions() {
   const detailLink = (packageId: string) => { const next = new URLSearchParams(params); next.set('package', packageId); return `?${next}`; };
   const back = new URLSearchParams(params); back.delete('package');
   const selected = picks.map(pick => packages.find(p => p.id === pick));
-  const canReview = !!provider?.host && !!workspace?.supportedActions?.some(action => ['preview', 'install', 'update'].includes(action)) && source.status === 'available' && !source.catalog?.stale && selected.every(Boolean);
+  const canReview = workspaceStatus === 'available' && !!provider?.host && !!workspace?.supportedActions?.some(action => ['preview', 'install', 'update'].includes(action)) && source.status === 'available' && !source.catalog?.stale && selected.every(Boolean);
   return <div className="page eco">
     <PageHead dir="extensions" title="Extensions" lede={<p>Find packages for your game and review the changes for your profile.</p>} />
     <div className="eco-toolbar"><Link to="/play/">Open Play workspace</Link><span>{workspace ? `${workspace.profile} · ${workspace.target}` : 'Installation workspace not connected'}</span></div>
+    {workspaceStatus === 'loading' && <p role="status">Reading workspace…</p>}
+    {workspaceStatus === 'error' && <div className="eco-panel" role="alert"><p>The connected workspace could not be read. Installation is paused.{workspace ? ' Installed packages below are from a saved snapshot.' : ''}</p><button type="button" className="btn" onClick={refreshWorkspace}>Retry workspace</button></div>}
     <SourceStatus />
     {id ? <Detail id={id} back={`?${back}`} onReview={setIntent} /> : <>
       <form className="eco-search" role="search" onSubmit={event => { event.preventDefault(); set(next => { draft.trim() ? next.set('q', draft.trim()) : next.delete('q'); }); }}><label htmlFor="extension-search">Search extensions</label><div><input id="extension-search" type="search" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Name, package ID, description or tag" /><button className="btn btn--primary" type="submit">Search</button></div></form>

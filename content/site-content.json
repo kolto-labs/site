@@ -48,6 +48,10 @@
         "href": "/projects/#project-telos"
       },
       {
+        "label": "Join Discord",
+        "href": "https://discord.gg/YT5V94PMzk"
+      },
+      {
         "label": "GitHub",
         "href": "https://github.com/kolto-labs"
       }
@@ -386,7 +390,7 @@
     },
     {
       "q": "Is there a Discord or forum?",
-      "a": "Basically nowhere. This is a fan project that adheres to the aesthetic of my own personal nostalgia from the 2000s era."
+      "a": "Yes — join our [Discord server](https://discord.gg/YT5V94PMzk)."
     },
     {
       "id": "donations",

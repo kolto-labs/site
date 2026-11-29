@@ -46,6 +46,7 @@ export const SITE_URL = (content.siteUrl || 'https://kolto-labs.org').replace(/\
 
 export const LINKS = {
   github: 'https://github.com/kolto-labs',
+  discord: 'https://discord.gg/YT5V94PMzk',
   // TODO: contact email not yet decided.
   email: null as string | null,
 };

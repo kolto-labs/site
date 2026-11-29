@@ -14,7 +14,9 @@ export function Footer() {
         <div className="foot__brand">
           <p className="foot__tag">Life support for the Odyssey engine.</p>
           <p className="foot__links">
-            <a href={LINKS.github}>GitHub</a>
+            <a href={LINKS.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+            {' · '}
+            <a href={LINKS.discord} target="_blank" rel="noopener noreferrer">Discord</a>
             {SUPPORT_LINKS.length > 0 && (
               <>
                 {' · '}

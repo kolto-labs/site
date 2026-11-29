@@ -149,6 +149,16 @@
   color: var(--ink-hi);
   border-color: var(--prime-deep);
 }
+.bbs__toggle--discord {
+  text-decoration: none;
+  color: var(--prime);
+  border-color: var(--prime-deep);
+}
+.bbs__toggle--discord:hover {
+  background: var(--prime);
+  border-color: var(--prime);
+  color: var(--void);
+}
 .bbs__toggle[aria-pressed='true'] {
   border-color: var(--prime);
   color: var(--prime);
@@ -189,10 +199,12 @@
     --nav-h: 88px;
   }
 }
-@media (max-width: 420px) {
+@media (max-width: 560px) {
   .bbs__toggle-name--hide-sm {
     display: none;
   }
+}
+@media (max-width: 420px) {
   .bbs__brand {
     font-size: 16.5px;
   }

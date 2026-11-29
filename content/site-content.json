@@ -65,7 +65,7 @@
       {
         "id": "mission",
         "heading": "Mission",
-        "body": "Keep the games moddable for the next twenty years.\n\nProject Telos is meant to give modders one place to publish and players one place to run mods. The plan is for mods to run in the browser, so a modder's files stay under their control and players get updates without reinstalling. We also want the games on phones, tablets and TVs. None of that works yet.\n\nThe tools under it follow one rule: load a file, save it unchanged, get the same bytes back. Parsers are strict by default and lenient only when you ask."
+        "body": "Keep the games moddable for the next twenty years.\n\nProject Telos is meant to give modders one place to publish and players one place to run mods. The plan is for mods to run in the browser, so a modder's files stay under their control and players get updates without reinstalling."
       },
       {
         "id": "how-we-work",

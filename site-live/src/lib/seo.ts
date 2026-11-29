@@ -54,7 +54,7 @@ function orgLd() {
     url: `${SITE_URL}/`,
     logo: `${SITE_URL}/icon-512.png`,
     description: content.press.boilerplateShort,
-    sameAs: [LINKS.github],
+    sameAs: [LINKS.github, LINKS.discord],
   };
 }
 

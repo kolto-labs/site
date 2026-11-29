@@ -5,6 +5,7 @@ import { useHotkeys } from '../lib/hotkeys';
 import { hrefFor } from '../lib/seo';
 import { glyphPixels } from '../lib/blockfont';
 import { PAGES } from '../flags';
+import { LINKS } from '../content';
 import { SiteSettingsButton, openSiteSettings, openUserFiles } from './SiteSettings';
 import { USER_MEDIA_UI } from '../flags';
 
@@ -151,6 +152,17 @@ export function Nav() {
           </ul>
         </nav>
         <div className="bbs__toggles">
+          <a
+            href={LINKS.discord}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bbs__toggle bbs__toggle--discord"
+            title="Join the Kolto Labs Discord"
+          >
+            <span className="bbs__toggle-label">
+              <span className="bbs__toggle-name--hide-sm">Join </span>Discord
+            </span>
+          </a>
           <button type="button" className="bbs__toggle" data-sound-toggle aria-pressed={sound} onClick={activateSound} aria-keyshortcuts="M" aria-label="Sound" title="Music and UI sounds (M)">
             <span aria-hidden="true">♪</span>
             <span className="bbs__toggle-label">

@@ -36,8 +36,11 @@ export default function Join() {
           ))}
         </ol>
         <div className="btn-row">
-          <a className="btn btn--primary" href={LINKS.github}>
+          <a className="btn btn--primary" href={LINKS.github} target="_blank" rel="noopener noreferrer">
             Open GitHub
+          </a>
+          <a className="btn" href={LINKS.discord} target="_blank" rel="noopener noreferrer">
+            Join Discord
           </a>
         </div>
       </section>

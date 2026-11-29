@@ -9,7 +9,7 @@ function CtaLink({ href, children, primary }: { href: string; children: string; 
   const cls = `btn${primary ? ' btn--primary' : ''}`;
   if (/^https?:/.test(href)) {
     return (
-      <a className={cls} href={href}>
+      <a className={cls} href={href} target="_blank" rel="noopener noreferrer">
         {children}
       </a>
     );

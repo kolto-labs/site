@@ -3,7 +3,7 @@
   // Static-assets-only Worker: every route is prerendered to dist/<route>/index.html.
   "name": "koltolabs",
   "compatibility_date": "2026-09-01",
-  "workers_dev": true,
+  "workers_dev": false,
   "routes": [
     { "pattern": "kolto-labs.org", "custom_domain": true },
     { "pattern": "www.kolto-labs.org", "custom_domain": true },

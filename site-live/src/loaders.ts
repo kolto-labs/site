@@ -11,5 +11,6 @@ export const loaders: Record<PageKey, () => Promise<{ default: ComponentType }>>
   Join: () => import('./pages/Join'),
   Credits: () => import('./pages/Credits'),
   Play: () => import('./pages/Play'),
+  Extensions: () => import('./pages/Extensions'),
   NotFound: () => import('./pages/NotFound'),
 };

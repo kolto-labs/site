@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.143.0/config-schema.json",
+  "name": "kptas-ha",
+  "main": "index.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "kptas.bodecloud.com/*", "zone_name": "bodecloud.com" }
+  ],
+  "observability": { "enabled": true }
+}

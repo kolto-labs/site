@@ -6,8 +6,8 @@
   "compatibility_date": "2026-09-01",
   "workers_dev": false,
   "routes": [
-    { "pattern": "kolto-labs.org", "custom_domain": true },
-    { "pattern": "www.kolto-labs.org", "custom_domain": true },
+    { "pattern": "kolto-labs.org/*", "zone_name": "kolto-labs.org" },
+    { "pattern": "www.kolto-labs.org/*", "zone_name": "kolto-labs.org" },
     { "pattern": "swkotor.org/*", "zone_name": "swkotor.org" },
     { "pattern": "www.swkotor.org/*", "zone_name": "swkotor.org" }
   ],

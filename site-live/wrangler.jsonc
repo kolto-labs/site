@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Static-assets-only Worker: every route is prerendered to dist/<route>/index.html.
   "name": "koltolabs",
+  "main": "src/ha-worker.js",
   "compatibility_date": "2026-09-01",
   "workers_dev": false,
   "routes": [
@@ -16,6 +17,10 @@
     "not_found_handling": "404-page",
     // /about -> /about/ (dist/about/index.html); matches canonical URLs.
     "html_handling": "auto-trailing-slash"
+  },
+  "vars": {
+    "PAGES_ORIGIN": "https://kolto-labs.github.io",
+    "K3S_ORIGIN": "https://kolto-fallback.micklethefickle.bolabaden.org"
   },
   "observability": { "enabled": true }
 }

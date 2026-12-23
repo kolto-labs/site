@@ -5,6 +5,7 @@ import { Nav } from './components/Nav';
 import { Footer } from './components/Footer';
 import { applyHead, headFor, normalizePath } from './lib/seo';
 import { PATHS, pageKeyFor, type PageMap } from './routes';
+import { EcosystemBoundary } from './ecosystem/provider';
 import { PAGES } from './flags';
 import { bootEngine, whenEngine } from './engine';
 import { markProgrammaticScroll, notifyRoute } from './engine/host';
@@ -273,31 +274,34 @@ function PrintEngineMark() {
 export function App({ pages }: { pages: PageMap }) {
   return (
     <PrefsProvider>
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <Nav />
-      <ReadingProgress />
-      <main id="main" tabIndex={-1}>
-        <Suspense fallback={<Loading />}>
-          <Routes>
-            <Route path={PATHS.Home} element={<pages.Home />} />
-            <Route path={PATHS.Play} element={<pages.Play />} />
-            <Route path={PATHS.About} element={<pages.About />} />
-            <Route path={PATHS.Projects} element={<pages.Projects />} />
-            <Route path={PATHS.Roadmap} element={<pages.Roadmap />} />
-            <Route path={PATHS.Faq} element={<pages.Faq />} />
-            {PAGES.join ? <Route path={PATHS.Join} element={<pages.Join />} /> : null}
-            <Route path={PATHS.Credits} element={<pages.Credits />} />
-            <Route path="*" element={<pages.NotFound />} />
-          </Routes>
-        </Suspense>
-      </main>
-      <Footer />
-      <PrintEngineMark />
-      <div className="crt-overlay" aria-hidden="true" />
-      <RouteEffects />
-      <EngineSurfaceBindings />
+      <EcosystemBoundary>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <Nav />
+        <ReadingProgress />
+        <main id="main" tabIndex={-1}>
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              <Route path={PATHS.Home} element={<pages.Home />} />
+              <Route path={PATHS.Play} element={<pages.Play />} />
+              <Route path={PATHS.About} element={<pages.About />} />
+              <Route path={PATHS.Projects} element={<pages.Projects />} />
+              <Route path={PATHS.Roadmap} element={<pages.Roadmap />} />
+              <Route path={PATHS.Faq} element={<pages.Faq />} />
+              {PAGES.join ? <Route path={PATHS.Join} element={<pages.Join />} /> : null}
+              <Route path={PATHS.Credits} element={<pages.Credits />} />
+              <Route path={PATHS.Extensions} element={<pages.Extensions />} />
+              <Route path="*" element={<pages.NotFound />} />
+            </Routes>
+          </Suspense>
+        </main>
+        <Footer />
+        <PrintEngineMark />
+        <div className="crt-overlay" aria-hidden="true" />
+        <RouteEffects />
+        <EngineSurfaceBindings />
+      </EcosystemBoundary>
     </PrefsProvider>
   );
 }

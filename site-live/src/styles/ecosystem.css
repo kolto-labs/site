@@ -1,0 +1,96 @@
+/* Catalog and workspace additions use the existing hull, text and action tokens. */
+.eco { overflow-wrap: anywhere; }
+.eco h2 { font-size: 1.45rem; line-height: 1.35; }
+.eco h3 { font-size: 1.15rem; }
+.eco h4 { font-size: 1rem; color: var(--gold); }
+.eco input[type='search'], .eco select, .eco-dialog select {
+  color: var(--ink-hi); background: var(--well); border: 1px solid var(--rule-hi); border-radius: 0;
+  font: inherit; min-height: 44px; padding: .55rem .75rem; max-width: 100%;
+}
+.eco input[type='search'] { width: 100%; min-width: 0; }
+.eco button, .eco-dialog button { min-height: 44px; white-space: normal; }
+.eco button:disabled, .eco-dialog button:disabled { opacity: .62; cursor: not-allowed; }
+.eco label, .eco legend, .eco-dialog label, .eco-dialog legend { color: var(--ink-hi); }
+.eco-toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; margin: 1rem 0; }
+.eco-toolbar p { margin: 0; }
+.eco-source { border-block: 1px solid var(--rule); padding: 1rem 0; margin: 1.5rem 0; display: flex; gap: 1rem; justify-content: space-between; align-items: start; }
+.eco-source p:last-child { margin-bottom: 0; }
+.eco-muted { color: var(--dim); }
+.eco-warning { color: var(--ember); }
+.eco-success { color: var(--vital); }
+.eco-search { margin: 1.5rem 0 1rem; }
+.eco-search > label, .eco-search-label { display: block; margin-bottom: .45rem; }
+.eco-search > div { display: flex; gap: .6rem; }
+.eco-search > div > input { min-width: 0; flex: 1; }
+.eco-search > div > button { flex-shrink: 0; white-space: nowrap; }
+.eco-sort { display: flex; gap: .6rem; align-items: center; }
+.eco-chips, .eco-card__actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.eco-chips { margin-bottom: 1.3rem; }
+.eco-chips .btn { font: inherit; font-size: .9rem; padding: .4rem .65rem; }
+.eco-catalog { display: grid; grid-template-columns: minmax(185px, 230px) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.eco-catalog > *, .eco-detail__grid > * { min-width: 0; }
+.eco-filters { padding: 1rem; background: var(--panel); border: 1px solid var(--rule-hi); }
+.eco-filters fieldset, .eco-dialog fieldset, .eco-detail fieldset { margin: 1rem 0; padding: .5rem 0; border: 0; }
+.eco-filters legend, .eco-dialog legend { font-weight: 600; }
+.eco-filters .eco-muted { font-size: .9rem; }
+.eco-check { display: flex; align-items: center; gap: .65rem; min-height: 44px; cursor: pointer; line-height: 1.4; }
+.eco-check[hidden] { display: none; }
+.eco-check input { flex: 0 0 auto; width: 19px; height: 19px; accent-color: var(--gold); }
+.eco-results, .eco-history { padding: 0; margin: 0; list-style: none; display: grid; gap: 1rem; }
+.eco-card, .eco-panel, .eco-selection { padding: clamp(1rem, 2.5vw, 1.5rem); border: 1px solid var(--rule-hi); background: var(--panel); box-shadow: inset 1px 1px 0 var(--hull-hi), inset -1px -1px 0 var(--hull-lo); }
+.eco-card__head { display: flex; gap: 1rem; justify-content: space-between; align-items: baseline; margin-bottom: .75rem; }
+.eco-card__head > span { font-family: var(--font-mono); color: var(--gold); }
+.eco-meta { margin: 1rem 0; display: grid; gap: .35rem; }
+.eco-meta > div { display: grid; grid-template-columns: minmax(100px, 135px) minmax(0, 1fr); gap: .75rem; align-items: baseline; }
+.eco-meta dt { color: var(--dim); }
+.eco-meta dd { margin: 0; color: var(--ink-hi); }
+.eco-card__actions { margin-top: 1rem; }
+.eco-card__actions > a { display: inline-flex; align-items: center; min-height: 44px; }
+.eco-pagination { display: flex; gap: 1rem; justify-content: center; align-items: center; margin: 1.5rem 0; }
+.eco-filter-button { display: none; }
+.eco-selection { margin: 1rem 0; border-color: var(--gold); }
+.eco-selection ul { padding-inline-start: 1.2rem; }
+.eco-text-button { color: var(--link); background: none; border: 0; text-decoration: underline; font: inherit; padding: .35rem .5rem; cursor: pointer; }
+.eco-detail > h2 { margin-block: 1rem; font-size: 1.85rem; }
+.eco-detail__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(235px, 300px); gap: 1.5rem; align-items: start; }
+.eco-detail section { margin-block: 1.7rem; }
+.eco-detail__grid > aside { grid-column: 2; grid-row: 1; }
+.eco-detail__grid > aside > .btn { margin-bottom: .75rem; }
+.eco-prewrap { white-space: pre-wrap; }
+.eco-dialog { width: min(780px, calc(100% - 1.5rem)); max-height: calc(100dvh - 2rem); color: var(--ink); background: var(--panel); border: 1px solid var(--rule-hi); padding: 0; overflow-y: auto; overflow-wrap: anywhere; }
+.eco-dialog::backdrop { background: rgb(1 10 15 / .85); }
+.eco-dialog__body { padding: clamp(1rem, 3vw, 2rem); }
+.eco-dialog h2 { color: var(--gold); font-size: 1.6rem; margin-bottom: 1rem; }
+.eco-dialog h3 { font-size: 1.2rem; margin: 1.4rem 0 .65rem; }
+.eco-dialog h4 { margin: .8rem 0 .25rem; text-transform: capitalize; }
+.eco-dialog p { margin-bottom: .8rem; }
+.eco-dialog progress { width: 100%; accent-color: var(--prime); }
+.eco-checks { padding-left: 1.2rem; }
+.eco-checks li { margin: .65rem 0; }
+.eco-checks span, .eco-checks small, .eco-changes li > span { display: block; }
+.eco-checks small { color: var(--dim); }
+.eco-changes ul { padding-left: 1.3rem; }
+.eco-changes li { margin: .6rem 0; }
+.eco-play-entry { margin: 0 0 2rem; }
+.eco-workspace-section { margin: 2.5rem 0; }
+.eco-workspace-section h2 { margin-bottom: 1rem; }
+.eco-workspace-section > input { margin-bottom: 1rem; }
+.eco-history > li { padding: 1rem; border: 1px solid var(--rule-hi); background: var(--panel); }
+.eco-history summary, .eco-source summary { cursor: pointer; min-height: 44px; }
+.eco-history details[open] > summary { margin-bottom: 1rem; }
+@media (max-width: 760px) {
+  .eco-catalog { grid-template-columns: minmax(0, 1fr); }
+  .eco-filters { display: none; }
+  .eco-filter-button { display: inline-flex; }
+  .eco-detail__grid { display: flex; flex-direction: column; }
+  .eco-detail__grid > aside { order: -1; width: 100%; }
+  .eco-source { flex-direction: column; }
+}
+@media (max-width: 420px) {
+  .eco-search > div { flex-direction: column; }
+  .eco-meta > div { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: .4rem; }
+  .eco-card__head { flex-wrap: wrap; gap: .3rem; }
+  .eco-pagination { gap: .5rem; flex-wrap: wrap; }
+  .eco-sort { flex-wrap: wrap; }
+  .eco-dialog { max-height: calc(100dvh - 1rem); }
+}

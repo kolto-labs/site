@@ -2,16 +2,19 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { content } from '../content';
 import { Md } from './Md';
+import { usePrefs } from '../lib/prefs';
 import { EXTRA_KEYS, MENU } from './Nav';
 import '../styles/policy.css';
 import { useWorld } from '../engine/react';
 
 /** Keyboard help, built from the live hotkey map so it can't drift from it. */
 function KeyboardHelp() {
+  const { shortcuts, toggleShortcuts } = usePrefs();
   const world = useWorld();
   const keys = [...MENU.map((m) => ({ key: m.key, label: m.label })), ...EXTRA_KEYS];
   return (
     <div className="md policy-dialog__body" data-world-state={world?.state ?? 'R0'}>
+      <label className="eco-check"><input type="checkbox" checked={shortcuts} onChange={toggleShortcuts} />Enable single-letter keyboard shortcuts</label>
       <p>Press ? to open this list. Press a bracketed menu letter to jump there.</p>
       <dl className="policy-keys">
         {keys.map((k) => (
@@ -24,7 +27,7 @@ function KeyboardHelp() {
         ))}
       </dl>
       <p>Hotkeys pause while you type in a field or while a popup is open.</p>
-      <p>Every link and button works with Tab and Enter. Esc closes a popup.</p>
+      <p>Every link and button works with Tab and Enter. Esc closes a popup. During installation, use the cancellation control to request a stop.</p>
     </div>
   );
 }

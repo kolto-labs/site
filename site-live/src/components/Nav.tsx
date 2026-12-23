@@ -11,6 +11,7 @@ import { USER_MEDIA_UI } from '../flags';
 
 export const MENU: { to: string; label: string; key: string }[] = [
   { to: '/play', label: 'Play', key: 'y' },
+  { to: '/extensions', label: 'Extensions', key: 'e' },
   { to: '/about', label: 'About', key: 'a' },
   { to: '/projects', label: 'Projects', key: 'p' },
   { to: '/roadmap', label: 'Roadmap', key: 'r' },
@@ -67,7 +68,7 @@ export function KMark({ size = 22 }: { size?: number }) {
 
 export function Nav() {
   const navigate = useNavigate();
-  const { crt, toggleCrt, sound, activateSound, music, setMusic } = usePrefs();
+  const { shortcuts, crt, toggleCrt, sound, activateSound, music, setMusic } = usePrefs();
 
   useEffect(() => {
     if (!USER_MEDIA_UI) return;
@@ -133,7 +134,7 @@ export function Nav() {
   return (
     <header className="bbs">
       <div className="bbs__inner">
-        <Link to="/" className="bbs__brand" aria-keyshortcuts="H">
+        <Link to="/" className="bbs__brand" aria-keyshortcuts={shortcuts ? 'H' : undefined}>
           <KMark />
           <span className="bbs__brand-text">
             KOLTO<span className="bbs__brand-labs">LABS</span>
@@ -144,7 +145,7 @@ export function Nav() {
           <ul>
             {MENU.map((m) => (
               <li key={m.to}>
-                <NavLink to={hrefFor(m.to)} aria-keyshortcuts={m.key.toUpperCase()} className={({ isActive }) => (isActive ? 'is-active' : undefined)}>
+                <NavLink to={hrefFor(m.to)} aria-keyshortcuts={shortcuts ? m.key.toUpperCase() : undefined} className={({ isActive }) => (isActive ? 'is-active' : undefined)}>
                   <HotLabel label={m.label} k={m.key} />
                 </NavLink>
               </li>
@@ -163,13 +164,13 @@ export function Nav() {
               <span className="bbs__toggle-name--hide-sm">Join </span>Discord
             </span>
           </a>
-          <button type="button" className="bbs__toggle" data-sound-toggle aria-pressed={sound} onClick={activateSound} aria-keyshortcuts="M" aria-label="Sound" title="Music and UI sounds (M)">
+          <button type="button" className="bbs__toggle" data-sound-toggle aria-pressed={sound} onClick={activateSound} aria-keyshortcuts={shortcuts ? 'M' : undefined} aria-label="Sound" title="Music and UI sounds (M)">
             <span aria-hidden="true">♪</span>
             <span className="bbs__toggle-label">
               <span className="bbs__toggle-name bbs__toggle-name--hide-sm">Sound</span> <b>{sound ? 'ON' : 'OFF'}</b>
             </span>
           </button>
-          <button type="button" className="bbs__toggle" aria-pressed={crt} onClick={toggleCrt} aria-keyshortcuts="C" aria-label="CRT effect" title="Scanlines and vignette (C)">
+          <button type="button" className="bbs__toggle" aria-pressed={crt} onClick={toggleCrt} aria-keyshortcuts={shortcuts ? 'C' : undefined} aria-label="CRT effect" title="Scanlines and vignette (C)">
             <span className="bbs__toggle-label">
               <span className="bbs__toggle-name">CRT</span> <b>{crt ? 'ON' : 'OFF'}</b>
             </span>

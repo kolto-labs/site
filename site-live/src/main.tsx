@@ -11,6 +11,7 @@ import './styles/hero.css';
 import './styles/components.css';
 import './styles/gallery.css';
 import './styles/pages.css';
+import './styles/ecosystem.css';
 import { App } from './App';
 import { pageKeyFor, type PageKey, type PageMap } from './routes';
 import { loaders } from './loaders';
@@ -41,3 +42,4 @@ async function boot() {
 }
 
 void boot();
+import './ecosystem/host';

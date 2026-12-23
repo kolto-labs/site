@@ -10,6 +10,7 @@ let installed = false;
 function onKey(e: KeyboardEvent) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (isTypingTarget(e.target)) return;
+  if (e.key.length === 1 && document.documentElement.dataset.singleKeyShortcuts === 'off') return;
   if (document.querySelector('dialog[open]')) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   for (let i = layers.length - 1; i >= 0; i--) {

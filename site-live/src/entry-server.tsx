@@ -11,9 +11,10 @@ import Faq from './pages/Faq';
 import Join from './pages/Join';
 import Credits from './pages/Credits';
 import Play from './pages/Play';
+import Extensions from './pages/Extensions';
 import NotFound from './pages/NotFound';
 
-const pages: PageMap = { Home, About, Projects, Roadmap, Faq, Join, Credits, Play, NotFound };
+const pages: PageMap = { Home, About, Projects, Roadmap, Faq, Join, Credits, Play, Extensions, NotFound };
 
 export function render(url: string): string {
   return renderToString(

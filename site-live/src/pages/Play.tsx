@@ -3,6 +3,8 @@ import { content } from '../content';
 import { PageHead } from '../components/PageHead';
 import { Rule } from '../components/Scramble';
 import { Md } from '../components/Md';
+import { Workspace } from '../ecosystem/Workspace';
+import { IdentityPanel } from '../ecosystem/IdentityPanel';
 
 const PLAY_RUNTIME_URL = (import.meta.env.VITE_PLAY_RUNTIME_URL || '').trim();
 
@@ -16,6 +18,8 @@ export default function Play() {
         title="Play KOTOR"
         lede={<p>{PLAY_RUNTIME_URL ? 'Project Telos is ready to play.' : play.lede}</p>}
       />
+      <IdentityPanel />
+      <Workspace />
       <div className="doc__body narrow">
         {PLAY_RUNTIME_URL ? (
           <section className="doc__section" aria-labelledby="play-now">

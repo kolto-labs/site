@@ -7,6 +7,7 @@ const ROUTES: Readonly<Record<PageKey, Route>> = {
   Home: { gain: {}, grav: [1, 4, 7], rate: 1, dens: 1, reg: 0 },
   About: { gain: { pad: 3, hats: -6, kick: -6 }, grav: [3, 4, 1], rate: 1, dens: 0.7, reg: 2 },
   Projects: { gain: { arp: 3, cuep: 3 }, grav: [1, 5, 6], rate: 1, dens: 0.9, reg: 0 },
+  Extensions: { gain: { arp: 3, cuep: 3 }, grav: [1, 5, 6], rate: 1, dens: 0.9, reg: 0 },
   Roadmap: { gain: { pad: 2 }, grav: [1, 6, 7], rate: 2, dens: 0.6, reg: -2, half: true },
   Faq: { gain: { arp: -4, kick: OFF }, grav: [4, 1], rate: 1, dens: 0.5, reg: 3, hatsOnly: true },
   Join: { gain: { pad: 3, hats: -6, kick: -6, arp: 2 }, grav: [3, 7], rate: 1, dens: 0.8, reg: 2 },

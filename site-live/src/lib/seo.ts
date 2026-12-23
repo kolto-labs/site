@@ -2,7 +2,7 @@ import { content, SITE_URL, LINKS } from '../content';
 import { snapshotAggregate } from '../content/repos';
 import { PAGES } from '../flags';
 
-const ALL_ROUTES = ['/', '/about', '/projects', '/roadmap', '/faq', '/join', '/credits', '/play'] as const;
+const ALL_ROUTES = ['/', '/about', '/projects', '/roadmap', '/faq', '/join', '/credits', '/play', '/extensions'] as const;
 export type SiteRoute = (typeof ALL_ROUTES)[number];
 /** Routes that get a page, a sitemap entry and an llms.txt line. /join is left out while PAGES.join is off. */
 export const ROUTES: readonly SiteRoute[] = ALL_ROUTES.filter((r) => r !== '/join' || PAGES.join);
@@ -17,6 +17,7 @@ export const normalizePath = (pathname: string) => {
 
 const FALLBACK_META: Record<string, { title: string; description: string }> = {
   '/': { title: 'Kolto Labs — Life support for the Odyssey engine', description: 'Tools for KotOR I & II.' },
+  '/extensions': { title: 'Extensions — Kolto Labs', description: 'Browse game extensions, inspect dependencies and review changes for your profile.' },
   '/404': { title: 'File not found — Kolto Labs', description: 'That page does not exist.' },
 };
 

@@ -27,7 +27,7 @@ function withLayer(response, layer) {
   });
 }
 
-async function tryFetch(target, request, layer) {
+async function tryFetch(target, request, layer, allowRedirect = true) {
   try {
     const response = await fetch(target, {
       method: request.method,
@@ -35,7 +35,8 @@ async function tryFetch(target, request, layer) {
       body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body,
       redirect: 'manual',
     });
-    if (response.status >= 200 && response.status < 400) return withLayer(response, layer);
+    const upperBound = allowRedirect ? 400 : 300;
+    if (response.status >= 200 && response.status < upperBound) return withLayer(response, layer);
   } catch {
     // Move to the next origin in the chain.
   }
@@ -75,7 +76,7 @@ export default {
       const origin = new URL(env.K3S_ORIGIN);
       origin.pathname = url.pathname === '/' ? '/' : url.pathname;
       origin.search = url.search;
-      const k3s = await tryFetch(origin, request, 'k3s');
+      const k3s = await tryFetch(origin, request, 'k3s', false);
       if (k3s) return k3s;
     }
 

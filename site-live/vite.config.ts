@@ -12,6 +12,7 @@ const placeholder = resolve(here, 'src/content/placeholder.json');
 export const contentPath = existsSync(realContent) ? realContent : placeholder;
 
 export default defineConfig({
+  base: process.env.BASE || '/',
   plugins: [
     react(),
     {

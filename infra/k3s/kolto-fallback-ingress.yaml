@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kolto-fallback
+  namespace: kolto-ha
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - kolto-fallback.micklethefickle.bolabaden.org
+  rules:
+    - host: kolto-fallback.micklethefickle.bolabaden.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kolto-fallback
+                port:
+                  number: 80

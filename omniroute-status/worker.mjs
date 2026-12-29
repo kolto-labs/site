@@ -17,6 +17,20 @@ function send(response, layer) {
   return new Response(response.body, { status: response.status, headers });
 }
 
+async function fetchUntilHeaders(fetchAsset, target, method) {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 2500);
+  try {
+    return await fetchAsset(target.href, {
+      method,
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
 async function health(env) {
   let reachable = false;
   try {
@@ -71,11 +85,7 @@ export default {
     for (const [layer, target, fetchAsset] of targets) {
       if (!fetchAsset) continue;
       try {
-        const response = await fetchAsset(target.href, {
-          method: request.method,
-          redirect: 'manual',
-          signal: AbortSignal.timeout(2500),
-        });
+        const response = await fetchUntilHeaders(fetchAsset, target, request.method);
         if (response.ok && assetType.test(response.headers.get('content-type') || '')) {
           return send(response, layer);
         }

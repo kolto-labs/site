@@ -1,5 +1,6 @@
 const PAGES = new URL('https://kolto-labs.github.io/TASExtension/');
 const WORKER = new URL('https://kptas-demo.bodecloud.workers.dev/');
+const K3S = new URL('http://kptas-fallback.kolto-ha.svc.cluster.local/');
 const CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests";
 const SECURITY_HEADERS = {
   'content-security-policy': CONTENT_SECURITY_POLICY,
@@ -29,6 +30,21 @@ function output(response, layer) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+async function fetchOrigin(fetcher, target, method, headers) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    return await fetcher(target.href, {
+      method,
+      headers,
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export default {
   async fetch(request, env = {}) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -41,22 +57,33 @@ export default {
       if (request.headers.has(name)) headers.set(name, request.headers.get(name));
     }
 
-    const origins = [[PAGES, 'github-pages'], [WORKER, 'kptas-demo-worker']];
-    if (env.K3S_ORIGIN) origins.push([env.K3S_ORIGIN, 'k3s']);
+    const fetchDemo = !env.DEMO_WORKER_ORIGIN && env.DEMO_WORKER
+      ? env.DEMO_WORKER.fetch.bind(env.DEMO_WORKER)
+      : fetch;
+    const origins = [
+      [env.PAGES_ORIGIN || PAGES, 'github-pages', fetch],
+      [env.DEMO_WORKER_ORIGIN || WORKER, 'kptas-demo-worker', fetchDemo],
+    ];
+    if (env.K3S) origins.push([K3S, 'k3s', env.K3S.fetch.bind(env.K3S)]);
 
     let missing = false;
-    for (const [origin, layer] of origins) {
+    // Some static origins ignore Range. Prefer a true partial response when
+    // one is available, but retain a complete copy if the final origin is down.
+    const needsRange = /\.mp4$/i.test(url.pathname) && headers.has('range') && !headers.has('if-range');
+    let fullVideo;
+    for (const [origin, layer, fetcher] of origins) {
       try {
-        const response = await fetch(fromOrigin(origin, url), {
-          method: request.method,
-          headers,
-          redirect: 'manual',
-          signal: AbortSignal.timeout(2500),
-        });
+        const response = await fetchOrigin(fetcher, fromOrigin(origin, url), request.method, headers);
         // The existing Worker can return its HTML shell for missing assets.
         const htmlForAsset = /\.[a-z\d]+$/i.test(url.pathname) && !url.pathname.endsWith('.html') &&
           response.headers.get('content-type')?.startsWith('text/html');
         if ((response.status >= 200 && response.status < 300 && !htmlForAsset) || response.status === 304) {
+          if (needsRange && layer !== 'k3s' && response.status === 200) {
+            if (!fullVideo) fullVideo = output(response, layer);
+            else await response.body?.cancel();
+            continue;
+          }
+          if (fullVideo) await fullVideo.body?.cancel();
           return output(response, layer);
         }
         missing ||= response.status === 404 || htmlForAsset;
@@ -66,6 +93,7 @@ export default {
       }
     }
 
+    if (fullVideo) return fullVideo;
     return new Response(missing ? 'KPTAS file not found.\n' : 'KPTAS is temporarily unavailable.\n', {
       status: missing ? 404 : 503,
       headers: {

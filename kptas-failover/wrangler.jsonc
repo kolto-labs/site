@@ -7,5 +7,11 @@
   "routes": [
     { "pattern": "kptas.bodecloud.com/*", "zone_name": "bodecloud.com" }
   ],
+  "services": [
+    { "binding": "DEMO_WORKER", "service": "kptas-demo" }
+  ],
+  "vpc_services": [
+    { "binding": "K3S", "service_id": "01a2c018-f7c1-7a43-a5be-0511a30fff4d", "remote": true }
+  ],
   "observability": { "enabled": true }
 }

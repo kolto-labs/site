@@ -5,8 +5,10 @@ router tries the Cloudflare demo Worker over its service binding next, then the 
 `kolto-ha/kptas-fallback` service through its private VPC binding. Pages
 publishes the app and both recordings from the
 [SHA-256-pinned release asset](https://github.com/kolto-labs/TASExtension/releases/tag/public-demo-footage-f65e3db).
-For video range requests, the router can use the k3s copy when the serving
-origin sends the whole file.
+For video range requests, the router checks the mirrors for a partial
+response when an origin returns the whole file. If every mirror declines or
+ignores the range and one reports a valid `416`, the router preserves that
+`416` and the recording length.
 
 The k3s image contains a complete release and has no dependency on Pages or
 the demo Worker at request time. Its browser files match

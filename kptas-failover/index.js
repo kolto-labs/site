@@ -67,10 +67,12 @@ export default {
     if (env.K3S) origins.push([K3S, 'k3s', env.K3S.fetch.bind(env.K3S)]);
 
     let missing = false;
-    // Some static origins ignore Range. Prefer a true partial response when
-    // one is available, but retain a complete copy if the final origin is down.
-    const needsRange = /\.mp4$/i.test(url.pathname) && headers.has('range') && !headers.has('if-range');
+    // Some mirrors ignore Range. Keep searching for a partial response and
+    // preserve a valid rejection if the requested range cannot be served.
+    const needsRange = request.method === 'GET' && /\.mp4$/i.test(url.pathname) &&
+      headers.has('range') && !headers.has('if-range');
     let fullVideo;
+    let unsatisfiedRange;
     for (const [origin, layer, fetcher] of origins) {
       try {
         const response = await fetchOrigin(fetcher, fromOrigin(origin, url), request.method, headers);
@@ -78,13 +80,17 @@ export default {
         const htmlForAsset = /\.[a-z\d]+$/i.test(url.pathname) && !url.pathname.endsWith('.html') &&
           response.headers.get('content-type')?.startsWith('text/html');
         if ((response.status >= 200 && response.status < 300 && !htmlForAsset) || response.status === 304) {
-          if (needsRange && layer !== 'k3s' && response.status === 200) {
+          if (needsRange && response.status === 200) {
             if (!fullVideo) fullVideo = output(response, layer);
             else await response.body?.cancel();
             continue;
           }
           if (fullVideo) await fullVideo.body?.cancel();
           return output(response, layer);
+        }
+        const contentRange = response.headers.get('content-range');
+        if (needsRange && response.status === 416 && /^bytes \*\/\d+$/i.test(contentRange || '')) {
+          unsatisfiedRange ??= { contentRange, layer };
         }
         missing ||= response.status === 404 || htmlForAsset;
         await response.body?.cancel();
@@ -93,6 +99,13 @@ export default {
       }
     }
 
+    if (unsatisfiedRange) {
+      await fullVideo?.body?.cancel();
+      return output(new Response(null, {
+        status: 416,
+        headers: { 'content-range': unsatisfiedRange.contentRange, 'cache-control': 'no-store' },
+      }), unsatisfiedRange.layer);
+    }
     if (fullVideo) return fullVideo;
     return new Response(missing ? 'KPTAS file not found.\n' : 'KPTAS is temporarily unavailable.\n', {
       status: missing ? 404 : 503,

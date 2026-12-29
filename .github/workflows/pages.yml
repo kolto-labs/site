@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - 'infra/**'
       - 'kptas-failover/**'
+      - 'omniroute-status/**'
       - 'site-live/src/ha-worker.js'
       - 'site-live/wrangler.jsonc'
   workflow_dispatch:

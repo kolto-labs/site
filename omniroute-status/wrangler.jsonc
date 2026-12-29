@@ -1,0 +1,23 @@
+{
+  "name": "omniroute-public-status",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "omniroute.bodecloud.com/service-status", "zone_name": "bodecloud.com" },
+    { "pattern": "omniroute.bodecloud.com/service-status/*", "zone_name": "bodecloud.com" }
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "services": [
+    { "binding": "GATEWAY", "service": "omniroute-edge" }
+  ],
+  "vpc_services": [
+    { "binding": "K3S", "service_id": "01a2c032-bb0a-7241-ad91-ebd6b3607f99" }
+  ],
+  "observability": { "enabled": true }
+}

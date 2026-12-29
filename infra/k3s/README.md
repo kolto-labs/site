@@ -1,9 +1,24 @@
-# Kolto Labs last-resort origin
+# Kolto Labs site failover
 
-The manifests in this directory provide the final origin in the site availability chain.
+The `koltolabs` Worker uses GitHub Pages, its bundled static assets, and the private k3s service in that order. The apex redirects to `/site/` so the Pages release uses the same React Router base and asset URLs on both hosts. The k3s service runs two replicas and is reachable through the `K3S` Workers VPC Service binding and the dedicated `static-fallback-tunnel` connector.
 
-- GitHub Pages is the primary static origin.
-- The `koltolabs` Cloudflare Worker fetches Pages first and then its bundled assets.
-- The `kolto-fallback` Deployment is the final k3s origin.
+The routing Worker stays in the request path. Its origin checks cover a Pages error, a missing or failed Worker asset response, and a private-origin failure. A Cloudflare network or Worker runtime outage requires separate ingress at the DNS or load-balancer layer.
 
-The ingress host is protected by the cluster's existing Authentik policy. The Worker keeps the k3s origin configured and rejects redirect-only responses, so an authentication redirect cannot be mistaken for a healthy fallback page.
+## Update the fallback release
+
+Use the `github-pages` artifact from the successful site workflow. Extract `artifact.tar` into `<release>/root/site/` and export the matching `hk86/` tree from the organization's Pages repo into `<release>/root/hk86/`. Check both paths contain an index page before publishing.
+
+The cluster stores the release in immutable ConfigMaps. Each pod assembles its local copy from these maps when it starts, with no dependency on Pages or GitHub artifact downloads.
+
+```sh
+python3 infra/k3s/site-release.py <release>/root <release>
+kubectl apply -f infra/k3s/kolto-fallback.yaml
+kubectl apply -f infra/k3s/kolto-fallback-nginx.yaml
+kubectl apply --server-side -f <release>/payload.json
+kubectl apply -f <release>/deployment.json
+kubectl -n kolto-ha rollout status deployment/kolto-fallback
+```
+
+Stage the same release in the Worker assets directory. Put the contents of `root/site/` at the asset root and copy `root/hk86/` alongside them. Upload a Worker version with the VPC binding in `site-live/wrangler.jsonc`, check its preview, and promote that version without changing hostname routes. Update these mirrors alongside Pages releases to keep their hashed assets consistent. Keep the previous known-good payload available for rollback.
+
+The connector Deployment refers to the existing `static-fallback-tunnel` Secret by name. The Cloudflare account's VPC service must point to the cluster's `kolto-fallback` ClusterIP on port 80. Preserve that IP when applying changes. The existing Authentik ingress is outside this request path.

@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kolto-fallback-nginx
+  namespace: kolto-ha
+data:
+  default.conf: |
+    server {
+      listen 80;
+      root /usr/share/nginx/html;
+      absolute_redirect off;
+      add_header X-Content-Type-Options nosniff always;
+      location / {
+        try_files $uri $uri/ =404;
+      }
+      location ~ /_(headers|redirects)$ {
+        return 404;
+      }
+    }

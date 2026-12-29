@@ -1,25 +1,31 @@
 const DEFAULT_PAGES_ORIGIN = 'https://kolto-labs.github.io';
+const SITE_PREFIX = '/site';
+const ROOT_FILES = new Set(['/robots.txt', '/sitemap.xml', '/feed.xml', '/llms.txt', '/og-image.png', '/favicon.svg', '/favicon.ico']);
+const FORWARDED_HEADERS = ['accept', 'if-modified-since', 'if-none-match', 'if-range', 'range'];
 
-function pageTarget(requestUrl, pagesOrigin) {
-  const incoming = new URL(requestUrl);
-  const origin = pagesOrigin || DEFAULT_PAGES_ORIGIN;
+function pathWithin(path, prefix) {
+  return path === prefix || path.startsWith(prefix + '/');
+}
+
+function targetAt(origin, path, search) {
   const target = new URL(origin);
-  const path = incoming.pathname || '/';
-
-  if (path === '/' || path === '') {
-    target.pathname = '/site/';
-  } else if (path === '/site' || path.startsWith('/site/')) {
-    target.pathname = path;
-  } else {
-    target.pathname = path;
-  }
-  target.search = incoming.search;
+  target.pathname = path;
+  target.search = search;
   return target;
 }
 
-function withLayer(response, layer) {
+function upstreamHeaders(request) {
+  const headers = new Headers();
+  for (const name of FORWARDED_HEADERS) {
+    if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+  }
+  return headers;
+}
+
+function withLayer(response, layer, location) {
   const headers = new Headers(response.headers);
   headers.set('x-kolto-ha-layer', layer);
+  if (location) headers.set('location', location);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -27,62 +33,89 @@ function withLayer(response, layer) {
   });
 }
 
-async function tryFetch(target, request, layer, allowRedirect = true) {
-  try {
-    const response = await fetch(target, {
-      method: request.method,
-      headers: request.headers,
-      body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body,
-      redirect: 'manual',
-    });
-    const upperBound = allowRedirect ? 400 : 300;
-    if (response.status >= 200 && response.status < upperBound) return withLayer(response, layer);
-  } catch {
-    // Move to the next origin in the chain.
-  }
-  return null;
+async function fetchOrigin(target, request) {
+  return fetch(target, {
+    method: request.method,
+    headers: upstreamHeaders(request),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(2500),
+  });
 }
 
-async function fetchWorkerAssets(request, env) {
-  if (!env.ASSETS) return null;
-  const incoming = new URL(request.url);
-  if (incoming.pathname === '/' || incoming.pathname === '') incoming.pathname = '/';
-  if (incoming.pathname === '/site') incoming.pathname = '/';
-  if (incoming.pathname.startsWith('/site/')) incoming.pathname = incoming.pathname.slice('/site'.length) || '/';
-  const response = await env.ASSETS.fetch(new Request(incoming, request));
-  if (response.status >= 200 && response.status < 400) return withLayer(response, 'cloudflare-worker-assets');
-  return null;
+async function selectOrigin(origins, publicUrl) {
+  let missing;
+  for (const { layer, target, fetchResponse, urlPrefix, redirectPrefix } of origins) {
+    try {
+      const response = await fetchResponse();
+      if ((response.status >= 200 && response.status < 300) || response.status === 304) {
+        if (missing) await missing.body?.cancel();
+        return withLayer(response, layer);
+      }
+      // Preserve normal same-origin directory redirects without exposing
+      // the origin hostname or forwarding an upstream authentication prompt.
+      if (redirectPrefix && response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (location) {
+          const redirect = new URL(location, target);
+          if (redirect.origin === target.origin && redirect.pathname !== target.pathname &&
+              (!urlPrefix || pathWithin(redirect.pathname, urlPrefix))) {
+            if (missing) await missing.body?.cancel();
+            const path = redirectPrefix(redirect.pathname);
+            return withLayer(response, layer, publicUrl.origin + path + redirect.search);
+          }
+        }
+      }
+      if (response.status === 404 && !missing) missing = response;
+      else await response.body?.cancel();
+    } catch {
+      // Network errors, origin deadlines and missing bindings leave the next origin available.
+    }
+  }
+
+  return missing
+    ? withLayer(missing, 'not-found')
+    : new Response('Kolto Labs is temporarily unavailable.\n', {
+        status: 503,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-kolto-ha-layer': 'failover-exhausted' },
+      });
 }
 
 export default {
   async fetch(request, env) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
+    }
+
     const url = new URL(request.url);
-    if (url.pathname === '/__ha/status') {
-      return Response.json({
-        service: 'koltolabs',
-        order: ['github-pages', 'cloudflare-worker-assets', 'k3s'],
-        pagesOrigin: env.PAGES_ORIGIN || DEFAULT_PAGES_ORIGIN,
-        k3sOriginConfigured: Boolean(env.K3S_ORIGIN),
-      }, { headers: { 'cache-control': 'no-store', 'x-kolto-ha-layer': 'cloudflare-worker' } });
+    const path = url.pathname;
+    if (path === '/__ha/status') {
+      const body = { service: 'koltolabs', order: ['github-pages', 'cloudflare-worker-assets', 'k3s'], k3sOriginConfigured: Boolean(env.K3S_ORIGIN) };
+      const headers = { 'cache-control': 'no-store', 'content-type': 'application/json', 'x-kolto-ha-layer': 'cloudflare-worker' };
+      return new Response(request.method === 'HEAD' ? null : JSON.stringify(body), { headers });
     }
 
-    const primary = await tryFetch(pageTarget(request.url, env.PAGES_ORIGIN), request, 'github-pages');
-    if (primary) return primary;
+    const orgPage = pathWithin(path, '/hk86');
+    const sitePage = pathWithin(path, SITE_PREFIX);
+    if (!orgPage && !sitePage && !ROOT_FILES.has(path)) {
+      return Response.redirect(url.origin + SITE_PREFIX + path + url.search, 302);
+    }
 
-    const assets = await fetchWorkerAssets(request, env);
-    if (assets) return assets;
-
+    const pagePath = orgPage || sitePage ? path : SITE_PREFIX + path;
+    const assetPath = orgPage || !sitePage ? path : path.slice(SITE_PREFIX.length) || '/';
+    const pagesTarget = targetAt(env.PAGES_ORIGIN || DEFAULT_PAGES_ORIGIN, pagePath, url.search);
+    const assetsTarget = targetAt(url.origin, assetPath, url.search);
+    const origins = [
+      { layer: 'github-pages', target: pagesTarget, fetchResponse: () => fetchOrigin(pagesTarget, request),
+        urlPrefix: orgPage ? '/hk86' : SITE_PREFIX, redirectPrefix: (p) => p },
+      { layer: 'cloudflare-worker-assets', target: assetsTarget,
+        fetchResponse: () => env.ASSETS.fetch(new Request(assetsTarget, { method: request.method, headers: upstreamHeaders(request) })),
+        redirectPrefix: (p) => sitePage ? SITE_PREFIX + p : p },
+    ];
     if (env.K3S_ORIGIN) {
-      const origin = new URL(env.K3S_ORIGIN);
-      origin.pathname = url.pathname === '/' ? '/' : url.pathname;
-      origin.search = url.search;
-      const k3s = await tryFetch(origin, request, 'k3s', false);
-      if (k3s) return k3s;
+      const target = targetAt(env.K3S_ORIGIN, pagePath, url.search);
+      origins.push({ layer: 'k3s', target, fetchResponse: () => fetchOrigin(target, request) });
     }
 
-    return new Response('Kolto Labs is temporarily unavailable. All configured origins failed.\n', {
-      status: 503,
-      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-kolto-ha-layer': 'failover-exhausted' },
-    });
+    return selectOrigin(origins, url);
   },
 };

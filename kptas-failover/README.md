@@ -10,6 +10,10 @@ response when an origin returns the whole file. If every mirror declines or
 ignores the range and one reports a valid `416`, the router preserves that
 `416` and the recording length.
 
+The router returns `404` when all configured origins report that a file is
+missing. If a request exhausts the origins during an outage, it returns a
+non-cacheable `503` so a temporary failure does not appear to remove the file.
+
 The k3s image contains a complete release and has no dependency on Pages or
 the demo Worker at request time. Its browser files match
 [TASExtension `f3ebd81`](https://github.com/kolto-labs/TASExtension/tree/f3ebd8111e4ad8b4260ef0e98085698e6d7332e7/demo/public).

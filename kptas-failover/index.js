@@ -66,7 +66,7 @@ export default {
     ];
     if (env.K3S) origins.push([K3S, 'k3s', env.K3S.fetch.bind(env.K3S)]);
 
-    let missing = false;
+    let unavailable = false;
     // Some mirrors ignore Range. Keep searching for a partial response and
     // preserve a valid rejection if the requested range cannot be served.
     const needsRange = request.method === 'GET' && /\.mp4$/i.test(url.pathname) &&
@@ -92,10 +92,10 @@ export default {
         if (needsRange && response.status === 416 && /^bytes \*\/\d+$/i.test(contentRange || '')) {
           unsatisfiedRange ??= { contentRange, layer };
         }
-        missing ||= response.status === 404 || htmlForAsset;
+        unavailable ||= response.status !== 404 && !(response.ok && htmlForAsset);
         await response.body?.cancel();
       } catch {
-        // An unavailable origin leaves the remaining origins eligible.
+        unavailable = true;
       }
     }
 
@@ -107,8 +107,10 @@ export default {
       }), unsatisfiedRange.layer);
     }
     if (fullVideo) return fullVideo;
-    return new Response(missing ? 'KPTAS file not found.\n' : 'KPTAS is temporarily unavailable.\n', {
-      status: missing ? 404 : 503,
+    const status = unavailable ? 503 : 404;
+    const body = unavailable ? 'KPTAS is temporarily unavailable.\n' : 'KPTAS file not found.\n';
+    return new Response(request.method === 'HEAD' ? null : body, {
+      status,
       headers: {
         'content-type': 'text/plain; charset=utf-8',
         'cache-control': 'no-store',

@@ -1,0 +1,309 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: static-worker-free-origin
+  namespace: kolto-ha
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+
+    events {
+        worker_connections 512;
+    }
+
+    http {
+        access_log off;
+        server_tokens off;
+        absolute_redirect off;
+        client_body_temp_path /tmp/client;
+        proxy_temp_path /tmp/proxy;
+        fastcgi_temp_path /tmp/fastcgi;
+        uwsgi_temp_path /tmp/uwsgi;
+        scgi_temp_path /tmp/scgi;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header Connection "";
+        proxy_set_header Content-Length "";
+        proxy_set_header Accept $http_accept;
+        proxy_set_header If-Modified-Since $http_if_modified_since;
+        proxy_set_header If-None-Match $http_if_none_match;
+        proxy_set_header If-Range $http_if_range;
+        proxy_set_header Range $http_range;
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header Set-Cookie2;
+        proxy_hide_header WWW-Authenticate;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Content-Type;
+        proxy_hide_header Location;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_redirect off;
+        proxy_buffering off;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 10s;
+        proxy_intercept_errors on;
+        error_page 401 403 429 500 502 503 504 =503 @unavailable;
+
+        map $status $allowed_methods {
+            405 "GET, HEAD";
+            default "";
+        }
+
+        map "$status:$uri" $kolto_cache {
+            ~^[45] no-store;
+            ~^(?:20[06]|304):/site/assets/ "public, max-age=31536000, immutable";
+            ~^(?:20[06]|304):/site/.*\.(?:png|svg)$ "public, max-age=86400";
+            ~^(?:20[06]|304):/site/manifest\.webmanifest$ "public, max-age=86400";
+            default $upstream_http_cache_control;
+        }
+
+        map $status $kptas_cache {
+            ~^[45] no-store;
+            default $upstream_http_cache_control;
+        }
+
+        # Release 084f772, root/site/_headers. Refresh with that file when
+        # the release changes. prerender.mjs hashes the page's inline script.
+        map $uri $kolto_csp {
+            ~^/hk86(?:/|$) "";
+            default "default-src 'self'; script-src 'self' 'sha256-BOruBeEa7JekiiR9F5/2CQ17jU7/Irm7AoD96HcBLmI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; media-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests";
+        }
+
+        map $kolto_csp $kolto_referrer_policy {
+            "" "";
+            default strict-origin-when-cross-origin;
+        }
+
+        map $kolto_csp $kolto_frame_options {
+            "" "";
+            default DENY;
+        }
+
+        map $kolto_csp $kolto_opener_policy {
+            "" "";
+            default same-origin;
+        }
+
+        map $kolto_csp $kolto_permissions_policy {
+            "" "";
+            default "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()";
+        }
+
+        map $kolto_csp $kolto_hsts {
+            "" "";
+            default "max-age=31536000; includeSubDomains";
+        }
+
+        map "$status:$uri" $kolto_content_type {
+            ~^(?:200|304):/site/manifest\.webmanifest$ application/manifest+json;
+            ~^(?:200|304):/site/feed\.xml$ "application/atom+xml; charset=utf-8";
+            ~^(?:200|304):/site/llms\.txt$ "text/plain; charset=utf-8";
+            ~^503: "";
+            default $upstream_http_content_type;
+        }
+
+        map $status $kptas_content_type {
+            503 "";
+            default $upstream_http_content_type;
+        }
+
+        # Keep directory redirects relative and within the public path space.
+        map "$status:$upstream_http_location" $kolto_location {
+            ~^3[0-9][0-9]:(?:http://kolto-fallback(?::80)?)?(/(?:site|hk86)(?:/[^\x5c\r\n]*)?)$ $1;
+            default "";
+        }
+
+        map "$status:$upstream_http_location" $kptas_location {
+            ~^3[0-9][0-9]:(?:http://kptas-fallback(?::(?:80|8080))?)?(/(?!/)[^\x5c\r\n]*)$ $1;
+            default "";
+        }
+
+        server {
+            listen 8080 default_server;
+            server_name _;
+            add_header Cache-Control no-store always;
+            add_header X-Content-Type-Options nosniff always;
+            return 421;
+        }
+
+        server {
+            listen 8080;
+            server_name kolto-labs.org www.kolto-labs.org swkotor.org www.swkotor.org;
+
+            add_header Allow $allowed_methods always;
+            add_header Cache-Control $kolto_cache always;
+            add_header Content-Security-Policy $kolto_csp always;
+            add_header X-Content-Type-Options nosniff always;
+            add_header Referrer-Policy $kolto_referrer_policy always;
+            add_header X-Frame-Options $kolto_frame_options always;
+            add_header Cross-Origin-Opener-Policy $kolto_opener_policy always;
+            add_header Permissions-Policy $kolto_permissions_policy always;
+            add_header Strict-Transport-Security $kolto_hsts always;
+            add_header Content-Type $kolto_content_type always;
+            add_header Location $kolto_location always;
+            add_header X-Kolto-HA-Layer k3s-static-origin always;
+
+            if ($request_method !~ ^(?:GET|HEAD)$) { return 405; }
+
+            location = /site { return 301 /site/$is_args$args; }
+            location = /hk86 { return 301 /hk86/$is_args$args; }
+
+            # Compatibility redirects from the staged release's /site/_redirects.
+            location ~ ^/site/press(?:/|$) { return 301 /site/$is_args$args; }
+            location ~ ^/site/greets/?$ { return 301 /site/credits/$is_args$args; }
+            location ~ ^/site/(?:404(?:/|\.html)?$|join(?:/|$)) { return 302 /site/$is_args$args; }
+            location ~ /_(?:headers|redirects)$ { return 404; }
+
+            location ~ ^/(?:robots\.txt|sitemap\.xml|feed\.xml|llms\.txt|og-image\.png|favicon\.(?:svg|ico))$ {
+                rewrite ^ /site$uri break;
+                proxy_pass http://kolto-fallback:80;
+            }
+
+            location /site/ {
+                proxy_pass http://kolto-fallback:80/site/;
+            }
+
+            location /hk86/ {
+                proxy_pass http://kolto-fallback:80/hk86/;
+            }
+
+            location / {
+                return 302 /site$request_uri;
+            }
+
+            location @unavailable {
+                default_type text/plain;
+                return 503 "Kolto Labs is temporarily unavailable.\n";
+            }
+        }
+
+        server {
+            listen 8080;
+            server_name kptas.bodecloud.com;
+
+            add_header Allow $allowed_methods always;
+            add_header Cache-Control $kptas_cache always;
+            add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests" always;
+            add_header X-Content-Type-Options nosniff always;
+            add_header Referrer-Policy no-referrer always;
+            add_header X-Frame-Options DENY always;
+            add_header Cross-Origin-Opener-Policy same-origin always;
+            add_header Cross-Origin-Resource-Policy same-origin always;
+            add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+            add_header Content-Type $kptas_content_type always;
+            add_header Location $kptas_location always;
+            add_header X-KPTAS-HA-Layer k3s-static-origin always;
+
+            if ($request_method !~ ^(?:GET|HEAD)$) { return 405; }
+
+            location ~ /_(?:headers|redirects)$ { return 404; }
+
+            location / {
+                # The Service exposes port 80 and targets container port 8080.
+                proxy_pass http://kptas-fallback:80/;
+            }
+
+            location @unavailable {
+                default_type text/plain;
+                return 503 "KPTAS is temporarily unavailable.\n";
+            }
+        }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: static-worker-free-origin
+  namespace: kolto-ha
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: static-worker-free-origin
+  template:
+    metadata:
+      labels:
+        app: static-worker-free-origin
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: static-worker-free-origin
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: docker.io/library/nginx@sha256:4a73073bd557c65b759505da037898b61f1be6cbcc3c2c3aeac22d2a470c1752
+          command: [nginx, -g, "daemon off;"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 96Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/nginx.conf
+              # Roll the Deployment after refreshing this subPath ConfigMap.
+              subPath: nginx.conf
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: static-worker-free-origin
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: static-worker-free-origin
+  namespace: kolto-ha
+spec:
+  type: ClusterIP
+  selector:
+    app: static-worker-free-origin
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: static-worker-free-origin
+  namespace: kolto-ha
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: static-worker-free-origin

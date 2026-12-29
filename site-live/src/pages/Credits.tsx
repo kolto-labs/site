@@ -1,3 +1,4 @@
+import { withBase } from '../lib/base';
 import { content } from '../content';
 import { PageHead } from '../components/PageHead';
 import { Rule } from '../components/Scramble';
@@ -82,7 +83,7 @@ export default function Credits() {
                   {c.texts.map((href, i) => (
                     <span key={href}>
                       {i ? ', ' : null}
-                      <a href={href}>{i ? `file ${i + 1}` : 'text'}</a>
+                      <a href={withBase(href)}>{i ? `file ${i + 1}` : 'text'}</a>
                     </span>
                   ))}
                 </td>

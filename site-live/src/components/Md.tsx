@@ -1,6 +1,7 @@
 import { Marked } from 'marked';
 import { useMemo, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { withBase, withoutBase } from '../lib/base';
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const SAFE_HREF = /^(https?:|mailto:|\/|#)/i;
@@ -26,7 +27,7 @@ const md = new Marked({
       const external = EXTERNAL_HREF.test(href);
       const t = title ? ` title="${escapeHtml(title)}"` : '';
       const rel = external ? ' rel="noopener noreferrer"' : '';
-      return `<a href="${escapeHtml(href)}"${t}${rel}>${label}</a>`;
+      return `<a href="${escapeHtml(isAppPath(href) ? withBase(href) : href)}"${t}${rel}>${label}</a>`;
     },
     image({ text }) {
       return escapeHtml(text);
@@ -52,9 +53,10 @@ export function Md({ source, inline = false, className, as = 'div' }: Props) {
     const a = (e.target as HTMLElement).closest('a');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     const href = a.getAttribute('href') ?? '';
-    if (isAppPath(href)) {
+    const path = isAppPath(href) ? withoutBase(href) : undefined;
+    if (path) {
       e.preventDefault();
-      navigate(href);
+      navigate(path);
     }
   };
   const Tag = as;

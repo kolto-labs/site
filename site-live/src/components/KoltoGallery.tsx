@@ -1,3 +1,4 @@
+import { withBase } from '../lib/base';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Rule } from './Scramble';
 import { screenshots, screenshotBySlug, type Screenshot } from '../content/screenshots';
@@ -7,8 +8,8 @@ const feature = screenshotBySlug(FEATURE)!;
 const rest = screenshots.filter((s) => s.slug !== FEATURE);
 const ordered = [feature, ...rest];
 
-const src800 = (s: Screenshot) => `/img/kolto/${s.slug}-800.webp`;
-const srcFull = (s: Screenshot) => `/img/kolto/${s.slug}.webp`;
+const src800 = (s: Screenshot) => withBase(`/img/kolto/${s.slug}-800.webp`);
+const srcFull = (s: Screenshot) => withBase(`/img/kolto/${s.slug}.webp`);
 
 function Credit({ s }: { s: Screenshot }) {
   return (

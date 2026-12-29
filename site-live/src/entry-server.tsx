@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import { App } from './App';
 import type { PageMap } from './routes';
+import { SITE_BASE, withBase } from './lib/base';
 import Home from './pages/Home';
 import About from './pages/About';
 import Projects from './pages/Projects';
@@ -18,7 +19,7 @@ const pages: PageMap = { Home, About, Projects, Roadmap, Faq, Join, Credits, Pla
 export function render(url: string): string {
   return renderToString(
     <StrictMode>
-      <StaticRouter location={url}>
+      <StaticRouter location={withBase(url)} basename={SITE_BASE}>
         <App pages={pages} />
       </StaticRouter>
     </StrictMode>,
@@ -32,3 +33,4 @@ export { koltoLogo } from './lib/blockfont';
 export { pageKeyFor } from './routes';
 export { PAGES } from './flags';
 export { K_PATH } from './components/Nav';
+export { withBase } from './lib/base';

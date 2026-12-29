@@ -1,3 +1,4 @@
+import { withBase } from '../lib/base';
 import { content } from '../content';
 import { PageHead } from '../components/PageHead';
 import { Rule } from '../components/Scramble';
@@ -7,7 +8,7 @@ export default function About() {
   const { sections } = content.about;
   return (
     <div className="page page--about">
-      <PageHead dir="about" backdrop="/img/kolto/kolto-ward-02-800.webp" title="About Kolto Labs" />
+      <PageHead dir="about" backdrop={withBase('/img/kolto/kolto-ward-02-800.webp')} title="About Kolto Labs" />
       <div className="doc">
         <nav className="doc__toc" aria-label="On this page">
           <p className="doc__toc-title" aria-hidden="true">

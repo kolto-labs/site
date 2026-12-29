@@ -12,7 +12,7 @@ const ssrEntry = ['entry-server.js', 'entry-server.mjs'].map((f) => join(root, '
 if (!ssrEntry) throw new Error('SSR bundle missing: run `vite build --ssr src/entry-server.tsx --outDir .ssr` first');
 
 const ssr = await import(pathToFileURL(ssrEntry).href);
-const { render, pageKeyFor, headFor, headHtml, hrefFor, ROUTES, content, SITE_URL, snapshotAggregate, K_PATH, plain, PAGES } = ssr;
+const { render, pageKeyFor, headFor, headHtml, hrefFor, ROUTES, content, SITE_URL, snapshotAggregate, K_PATH, plain, PAGES, withBase } = ssr;
 
 const template = readFileSync(join(dist, 'index.html'), 'utf8');
 if (!template.includes('<!--app-->') || !template.includes('<!--head-->')) throw new Error('index.html is missing <!--app--> or <!--head--> markers');
@@ -23,7 +23,7 @@ const preloadFonts = [
   assets.find((f) => /^DepartureMono-Regular.*\.woff2$/.test(f)),
   assets.find((f) => /^ibm-plex-sans-latin-400-normal.*\.woff2$/.test(f)),
 ].filter(Boolean);
-const preloads = preloadFonts.map((f) => `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin>`).join('\n    ');
+const preloads = preloadFonts.map((f) => `<link rel="preload" href="${withBase(`/assets/${f}`)}" as="font" type="font/woff2" crossorigin>`).join('\n    ');
 
 function page(route, url) {
   const app = render(url);

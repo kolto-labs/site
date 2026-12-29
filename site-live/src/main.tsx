@@ -14,9 +14,10 @@ import './styles/pages.css';
 import { App } from './App';
 import { pageKeyFor, type PageKey, type PageMap } from './routes';
 import { loaders } from './loaders';
+import { SITE_BASE, withoutBase } from './lib/base';
 
 async function boot() {
-  const key = pageKeyFor(window.location.pathname);
+  const key = pageKeyFor(withoutBase(window.location.pathname) ?? '/__kolto_not_found__/');
   // Load the current page eagerly so hydration never suspends; the rest stay lazy.
   const current = await loaders[key]();
   const pages = Object.fromEntries(
@@ -26,7 +27,7 @@ async function boot() {
   const root = document.getElementById('root')!;
   const app = (
     <StrictMode>
-      <BrowserRouter>
+      <BrowserRouter basename={SITE_BASE}>
         <App pages={pages} />
       </BrowserRouter>
     </StrictMode>

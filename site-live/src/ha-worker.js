@@ -47,16 +47,23 @@ function withLayer(response, layer, publicUrl, location) {
 }
 
 async function fetchOrigin(target, request, fetcher = fetch) {
-  return fetcher(target.toString(), {
-    method: request.method,
-    headers: upstreamHeaders(request),
-    redirect: 'manual',
-    signal: AbortSignal.timeout(2500),
-  });
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 2500);
+  try {
+    return await fetcher(target.toString(), {
+      method: request.method,
+      headers: upstreamHeaders(request),
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(deadline);
+  }
 }
 
-async function selectOrigin(origins, publicUrl) {
+async function selectOrigin(origins, request, publicUrl) {
   let missing;
+  let unavailable = false;
   for (const { layer, target, fetchResponse, urlPrefix, redirectPrefix } of origins) {
     try {
       const response = await fetchResponse();
@@ -80,17 +87,18 @@ async function selectOrigin(origins, publicUrl) {
       }
       if (response.status === 404 && !missing) missing = response;
       else await response.body?.cancel();
+      unavailable ||= response.status !== 404;
     } catch {
-      // Network errors, origin deadlines and missing bindings leave the next origin available.
+      unavailable = true;
     }
   }
 
-  return missing
-    ? withLayer(missing, 'not-found', publicUrl)
-    : new Response('Kolto Labs is temporarily unavailable.\n', {
-        status: 503,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-kolto-ha-layer': 'failover-exhausted' },
-      });
+  if (missing && !unavailable) return withLayer(missing, 'not-found', publicUrl);
+  await missing?.body?.cancel();
+  return new Response(request.method === 'HEAD' ? null : 'Kolto Labs is temporarily unavailable.\n', {
+    status: 503,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-kolto-ha-layer': 'failover-exhausted' },
+  });
 }
 
 export default {
@@ -121,7 +129,7 @@ export default {
       { layer: 'github-pages', target: pagesTarget, fetchResponse: () => fetchOrigin(pagesTarget, request),
         urlPrefix: orgPage ? '/hk86' : SITE_PREFIX, redirectPrefix: (p) => p },
       { layer: 'cloudflare-worker-assets', target: assetsTarget,
-        fetchResponse: () => env.ASSETS.fetch(new Request(assetsTarget, { method: request.method, headers: upstreamHeaders(request) })),
+        fetchResponse: () => fetchOrigin(assetsTarget, request, env.ASSETS.fetch.bind(env.ASSETS)),
         redirectPrefix: (p) => sitePage ? SITE_PREFIX + p : p },
     ];
     if (env.K3S) {
@@ -132,6 +140,6 @@ export default {
       });
     }
 
-    return selectOrigin(origins, url);
+    return selectOrigin(origins, request, url);
   },
 };

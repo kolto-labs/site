@@ -2,7 +2,7 @@
 
 The `kolto-site-ha` Worker uses GitHub Pages, its bundled static assets, and the private k3s service in that order. The apex redirects to `/site/` so the Pages release uses the same React Router base and asset URLs on both hosts. The k3s service runs two replicas and is reachable through the `K3S` Workers VPC Service binding and the dedicated `static-fallback-tunnel` connector. The older `koltolabs` Worker retains its separate Git integration. The hostname routes select `kolto-site-ha`.
 
-The routing Worker stays in the request path. Its origin checks cover a Pages error, a missing or failed Worker asset response, and a private-origin failure. A Cloudflare network or Worker runtime outage requires separate ingress at the DNS or load-balancer layer.
+The routing Worker stays in the request path. Its origin checks cover a Pages error, a missing or failed Worker asset response, and a private-origin failure. The deadline applies to response headers so a successful origin can finish streaming. When every attempted origin reports a missing file, the Worker returns 404. If there is no successful origin and at least one is unavailable, the Worker returns a non-cacheable 503. A Cloudflare network or Worker runtime outage requires separate ingress at the DNS or load-balancer layer.
 
 ## Update the fallback release
 

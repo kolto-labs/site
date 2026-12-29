@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: static-fallback-tunnel
+  namespace: kolto-ha
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: static-fallback-tunnel
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kolto-fallback
+  namespace: kolto-ha
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: kolto-fallback
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: omniroute-public-status
+  namespace: kolto-ha
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: omniroute-public-status

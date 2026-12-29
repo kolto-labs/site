@@ -13,6 +13,7 @@ The cluster stores the release in immutable ConfigMaps. Each pod assembles its l
 ```sh
 python3 infra/k3s/site-release.py <release>/root <release>
 kubectl apply -f infra/k3s/kolto-fallback.yaml
+kubectl apply -f infra/k3s/static-disruption-budgets.yaml
 kubectl apply -f infra/k3s/kolto-fallback-nginx.yaml
 kubectl apply --server-side -f <release>/payload.json
 kubectl apply -f <release>/deployment.json

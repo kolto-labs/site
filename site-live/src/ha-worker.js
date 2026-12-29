@@ -102,7 +102,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     if (path === '/__ha/status') {
-      const body = { service: 'koltolabs', order: ['github-pages', 'cloudflare-worker-assets', 'k3s'], k3sOriginConfigured: Boolean(env.K3S) };
+      const body = { service: 'kolto-site-ha', order: ['github-pages', 'cloudflare-worker-assets', 'k3s'], k3sOriginConfigured: Boolean(env.K3S) };
       const headers = { 'cache-control': 'no-store', 'content-type': 'application/json', 'x-kolto-ha-layer': 'cloudflare-worker' };
       return new Response(request.method === 'HEAD' ? null : JSON.stringify(body), { headers });
     }

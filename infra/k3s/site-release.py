@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import tarfile
 from pathlib import Path
 
@@ -17,6 +18,46 @@ args = parser.parse_args()
 for app in ("site", "hk86"):
     if not (args.root / app / "index.html").is_file():
         parser.error(f"missing {app}/index.html")
+
+
+def render_worker_free_origin(headers_path):
+    # Match the first global block consumed by site-live/src/ha-worker.js.
+    lines = headers_path.read_text(encoding="utf-8").split("\n\n", 1)[0].splitlines()
+    if not lines or lines[0] != "/*":
+        raise ValueError("expected a global /* block in the Pages _headers")
+    policies = []
+    for line in lines[1:]:
+        name, _, value = line.strip().partition(":")
+        if name.lower() == "content-security-policy":
+            policies.append(value.strip())
+    if len(policies) != 1 or not policies[0] or any(
+        ord(char) < 32 or char in '"\\$' for char in policies[0]
+    ):
+        raise ValueError("expected one Content-Security-Policy safe for the nginx template")
+
+    source = Path(__file__).with_name("static-worker-free-origin.yaml").read_text(encoding="utf-8")
+    source, count = re.subn(
+        r'(?m)^([ ]+default )"[^"\n]+"(; # pages-release-csp)$',
+        lambda match: f'{match[1]}"{policies[0]}"{match[2]}',
+        source,
+    )
+    if count != 1:
+        raise ValueError("expected one Pages CSP slot in the worker-free origin template")
+    revision = hashlib.sha256(source.encode("utf-8")).hexdigest()
+    source, count = re.subn(
+        r'(?m)^([ ]+kolto-labs\.org/origin-config: )"[^"\n]+"$',
+        lambda match: f'{match[1]}"{revision}"',
+        source,
+    )
+    if count != 1:
+        raise ValueError("expected one config revision in the worker-free origin Pod template")
+    return source
+
+
+try:
+    worker_free_origin = render_worker_free_origin(args.root / "site" / "_headers")
+except (OSError, ValueError) as error:
+    parser.error(str(error))
 
 archive = io.BytesIO()
 
@@ -99,4 +140,5 @@ deployment = {
 }
 template["metadata"]["labels"] = {"app": "kolto-fallback"}
 (args.output / "deployment.json").write_text(json.dumps(deployment))
+(args.output / "static-worker-free-origin.yaml").write_text(worker_free_origin, encoding="utf-8")
 print(f"{release} ({len(data)} compressed bytes in {len(maps)} ConfigMaps)")

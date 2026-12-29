@@ -18,6 +18,8 @@ kubectl apply -f infra/k3s/kolto-fallback-nginx.yaml
 kubectl apply --server-side -f <release>/payload.json
 kubectl apply -f <release>/deployment.json
 kubectl -n kolto-ha rollout status deployment/kolto-fallback
+kubectl apply -f <release>/static-worker-free-origin.yaml
+kubectl -n kolto-ha rollout status deployment/static-worker-free-origin
 ```
 
 Stage the same release in the Worker assets directory. Put the contents of `root/site/` at the asset root and copy `root/hk86/` alongside them. Retain the preceding release's hashed assets so tabs already open can finish loading. Upload a Worker version with the VPC binding in `site-live/wrangler.jsonc`, check its preview, and promote that version without changing hostname routes. Update these mirrors alongside Pages releases to keep their hashed assets consistent. Keep the previous known-good payload available for rollback.
@@ -26,6 +28,6 @@ The connector Deployment refers to the existing `static-fallback-tunnel` Secret 
 
 ## Rehearse the origin without a routing Worker
 
-Apply `infra/k3s/static-worker-free-origin.yaml` and check `kubectl -n kolto-ha rollout status deployment/static-worker-free-origin`. This private ClusterIP serves the public static Kolto, HK-86, and KPTAS paths from the existing k3s releases. It accepts only the configured hostnames and GET or HEAD. Its Kolto CSP must match the release's `site/_headers`. Roll the Deployment after changing the ConfigMap because nginx mounts the configuration with `subPath`.
+Apply the generated `<release>/static-worker-free-origin.yaml` after the matching Kolto fallback release is ready. This private ClusterIP serves the public static Kolto, HK-86, and KPTAS paths from the existing k3s releases. It accepts only the configured hostnames and GET or HEAD. The release tool copies the Kolto CSP from `site/_headers` and hashes the rendered configuration into the Pod template. A configuration change rolls the Deployment one replica at a time so nginx picks up its new `subPath` mount. Kubernetes requires the two replicas to run on separate nodes.
 
 Before changing a public route, verify a separate canary hostname through Cloudflare Tunnel with the intended Host header and no routing Worker. Compare redirects, security headers, page bytes, and both video range responses with the existing public deployments. Check the canary again after enabling the route's quota fallback. Cloudflare's route fail-open covers its Free-plan daily invocation limit. Other Worker failures and Cloudflare network outages require separate coverage. Keep the protected Traefik hostname and OmniRoute's API routing outside this change. [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/#daily-requests)

@@ -67,11 +67,11 @@ data:
             default $upstream_http_cache_control;
         }
 
-        # Release 084f772, root/site/_headers. Refresh with that file when
-        # the release changes. prerender.mjs hashes the page's inline script.
+        # site-release.py replaces the marked value with the Pages artifact CSP.
+        # The checked-in default is the value from the initial 084f772 canary.
         map $uri $kolto_csp {
             ~^/hk86(?:/|$) "";
-            default "default-src 'self'; script-src 'self' 'sha256-BOruBeEa7JekiiR9F5/2CQ17jU7/Irm7AoD96HcBLmI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; media-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests";
+            default "default-src 'self'; script-src 'self' 'sha256-BOruBeEa7JekiiR9F5/2CQ17jU7/Irm7AoD96HcBLmI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; media-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests"; # pages-release-csp
         }
 
         map $kolto_csp $kolto_referrer_policy {
@@ -222,22 +222,29 @@ metadata:
   namespace: kolto-ha
 spec:
   replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: static-worker-free-origin
   template:
     metadata:
+      annotations:
+        kolto-labs.org/origin-config: "084f772-canary"
       labels:
         app: static-worker-free-origin
     spec:
       automountServiceAccountToken: false
-      topologySpreadConstraints:
-        - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels:
-              app: static-worker-free-origin
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: static-worker-free-origin
       securityContext:
         runAsNonRoot: true
         runAsUser: 101

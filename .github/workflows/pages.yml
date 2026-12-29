@@ -3,6 +3,11 @@ name: Deploy Kolto Labs site to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'infra/**'
+      - 'kptas-failover/**'
+      - 'site-live/src/ha-worker.js'
+      - 'site-live/wrangler.jsonc'
   workflow_dispatch:
 
 permissions:

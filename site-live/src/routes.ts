@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { normalizePath } from './lib/seo';
 import { PAGES } from './flags';
 
-export type PageKey = 'Home' | 'About' | 'Projects' | 'Roadmap' | 'Faq' | 'Join' | 'Credits' | 'Play' | 'NotFound';
+export type PageKey = 'Home' | 'About' | 'Projects' | 'Roadmap' | 'Faq' | 'Join' | 'Credits' | 'Play' | 'Extensions' | 'NotFound';
 export type PageMap = Record<PageKey, ComponentType>;
 
 export const PATHS: Record<Exclude<PageKey, 'NotFound'>, string> = {
@@ -14,6 +14,7 @@ export const PATHS: Record<Exclude<PageKey, 'NotFound'>, string> = {
   Join: '/join',
   Credits: '/credits',
   Play: '/play',
+  Extensions: '/extensions',
 };
 
 export function pageKeyFor(pathname: string): PageKey {
